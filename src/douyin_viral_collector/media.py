@@ -112,7 +112,7 @@ def extract(work, root, model):
             subprocess.run([ffmpeg_executable(), '-nostdin', '-v', 'error', '-i', str(paths[0]), '-vn',
                             '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav], check=True, capture_output=True, timeout=600)
             engine = WhisperModel(model, device='cpu', compute_type='int8', local_files_only=True, cpu_threads=min(4, os.cpu_count() or 1))
-            segments, info = engine.transcribe(read_pcm_audio(wav), language=work.get('asr_language') or None, vad_filter=True, beam_size=5, condition_on_previous_text=True, initial_prompt=prompt, word_timestamps=True)
+            segments, info = engine.transcribe(read_pcm_audio(wav), language=work.get('asr_language') or None, vad_filter=True, beam_size=5, condition_on_previous_text=False, initial_prompt=prompt, word_timestamps=True)
             timed_segments = [{'start': s.start, 'end': s.end, 'text': s.text.strip(),'avg_logprob':s.avg_logprob,'no_speech_prob':s.no_speech_prob,'compression_ratio':s.compression_ratio,
                                'words': [{'start': w.start, 'end': w.end, 'word': w.word, 'probability': w.probability}
                                          for w in (s.words or [])]} for s in segments]
@@ -134,3 +134,4 @@ def extract(work, root, model):
     temp.write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
     temp.replace(cache)
     return result
+

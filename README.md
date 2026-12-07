@@ -1,91 +1,56 @@
-# Collect · 对话式抖音文稿整理 Skill
+# Collect · 创作者内容情报 Skill
 
-### 把账号交给助手，把作品整理成文稿。
+**一个入口，持续整理作品、校对口播、识别内容定位，并寻找同平台值得研究的头部创作者。**
 
-输入抖音主页、点赞门槛与整理要求，由支持本地工具的助手完成作品筛选、口播与字幕校对，以及文稿导出。所有操作通过对话完成，无需打开工作台。
+Collect 接受博主主页、点赞门槛和日期范围。它把可见作品整理为可追溯的文稿，比较历次观察，发现新达标作品；再依据多篇内容判断博主类型，在同一平台用粉丝数和近期点赞核实同类候选账号。
 
-**根目录标准 SKILL.md · 多账号 · 自定义门槛 · 字幕与口播交叉校对 · 自定义排版 · 本地文稿**
+[下载 Skill](https://github.com/evelyn07lg-hub/collect-douyin-skill/archive/refs/heads/main.zip) · [技能入口](SKILL.md) · [跨平台使用说明](references/multiplatform.md)
 
-[下载完整 Skill](https://github.com/evelyn07lg-hub/collect-douyin-skill/archive/refs/heads/main.zip) · [技能入口](SKILL.md) · [使用方法](#开始使用)
+## 复制给助手
 
-## 开始使用
+> 请安装这个 Skill：https://github.com/evelyn07lg-hub/collect-douyin-skill 。读取根目录 SKILL.md，展示欢迎导航。我会给你博主主页、点赞门槛和文稿要求；请持续监控达标作品，校对口播，并分析同平台的同类头部博主。先检查你是否具备浏览器、文件和命令执行能力，没有时说明需要我提供哪些素材。
 
-把以下内容发给你使用的助手：
+安装只下载文件，不会让普通聊天窗口自动获得浏览器或后台监控能力。支持本地文件、浏览器和命令执行的助手可以完成全流程；受限助手可处理用户上传的作品和证据。首次读取 Skill 时显示导航，用户回复编号或直接发主页即可。
 
-> 请下载并安装这个 Skill：https://github.com/evelyn07lg-hub/collect-douyin-skill 。保留完整仓库，读取根目录 SKILL.md，先检测当前环境是否支持运行，安装后立即读取并展示欢迎页与功能导航，列出开始整理、续写文档、校对正文、设置样式、查看进度和使用帮助，并展示可填写的整理偏好，再按我的需求操作。不要启动桌面工作台。
+## 能做什么
 
-安装后，助手首次读取 Skill 时会展示欢迎导航，可回复01—06进入相应功能；你不必填写所有项目，也可以只发主页，其余使用默认值。若安装器仅下载了文件，发一句“打开 Collect 导航”即可。欢迎导航显示在助手对话内，是否支持点击选项由宿主决定，不需要另开网页或桌面窗口。
-
-安装后继续说：
-
-> 帮我整理这个抖音主页：[粘贴主页链接]。收录不少于500赞的作品，结合视频字幕和口播校对，补好标点，按账号生成文档。
-
-你也可以一次说明完整条件：
-
-> 整理这三个账号近两个月严格超过1000赞的作品。账号标题另起一页，正文五号，每篇留出间距。我有一份参考稿和旧文档，请结合参考稿校对，再续写到旧文档的新副本里。
-
-第一次运行，助手会检查 Python、依赖、模型和浏览器。已有兼容环境直接复用，缺少时才准备；模型首次下载可能较慢。抖音登录和验证由你在浏览器自行完成，不需要向助手发送密码。
-
-## 安装前，确认助手有这些能力
-
-这是包含脚本的真正 Skill：仓库根目录直接提供 [`SKILL.md`](SKILL.md)，同时包含完整运行代码。**Skill 格式通用，不代表每个聊天入口都具备本地执行权限。**
-
-| 你使用的环境 | 使用方式 |
+| 能力 | 结果 |
 | --- | --- |
-| 支持安装 Skill、执行 Python 和操作可见浏览器的助手 | 安装完整仓库，按 SKILL.md 执行 |
-| 能下载代码和运行本地工具，但不自动发现 Skill 的助手 | 让它读取根目录 SKILL.md，再按流程调用脚本 |
-| Codex 等具备本地工具的环境 | 使用自带的技能安装能力安装仓库根目录，保留 scripts、src 和配置模板 |
-| 豆包、DeepSeek 等普通网页/手机聊天入口 | 仅发送链接不能获得本地采集能力；需要支持本地工具的客户端或接入环境 |
-| 没有浏览器或执行工具，但支持上传文件 | 可在宿主已有能力内处理你上传的原视频、字幕和参考稿；不能自动扫描主页 |
+| 作品监控 | 自定义账号、日期、点赞门槛；对比多次快照，识别新作品和跨门槛作品 |
+| 文稿整理 | 视频口播、图文与发布文案；保留来源、原始识别与校对状态 |
+| 文稿输出 | 生成本地 `.docx`，可设字体、字号、篇间距；已有共享文档须先由用户开启并完成安全配置 |
+| 创作者定位 | 根据简介、近期标题与正文归纳领域、受众和内容形式，并附作品依据 |
+| 同类账号发现 | 在原平台搜索候选，核实粉丝与近期点赞；只在已观察候选池内排名 |
 
-若助手提示没有权限、没有 Python 或没有浏览器，应按实际缺失条件准备环境，不能把这些情况当作“账号没有达标作品”。安装位置由宿主技能机制决定，**仓库根目录就是 Skill 目录，无需寻找隐藏子目录。**
+## 平台与数据边界
 
-## 能为你整理什么
+- **抖音**：提供现成的账号主页采集、作品核验、音轨与字幕校对流程；遇登录或验证时交给用户处理。
+- **小红书及其他 HTTPS 平台**：通过助手可见浏览器或用户提供的主页、作品、视频/字幕导入统一证据；支持监控、分析、转录与文稿输出。平台页面若限制访问或只展示部分作品，结果会明确标为部分覆盖。
+- **头部判断**：粉丝多且近期作品点赞高的候选优先；至少五位可比候选，才能标记“候选池头部”。它不是全平台榜单。
 
-- **按条件筛选**：多账号、自定义点赞门槛，支持“不少于”与“严格超过”，可按指定日期范围整理。
-- **按主页归属收录**：共创作品只要已核验出现在目标主页，就归入该账号，不因详情页主作者不同而遗漏。
-- **校对完整正文**：结合作者画面字幕、实际口播和可选参考稿，修正常见识别错误、补充标点并自然分段。
-- **兼顾图文与无口播作品**：图文可选完整发布文案或图片文字；确认无口播的视频可按完整发布文案收录。
-- **延续自己的文稿习惯**：自定义字体、字号、行距、篇间距及账号分页，已有本地文档可续写成新副本。
-- **保留来源与处理记录**：区分已完成、缺素材、待校对和未核验，原视频可以补充后继续处理。
+Collect 不编造缺失的点赞或粉丝数，也不会把缩写点赞直接当成精确门槛值。无法取得视频时保留待补状态；只有发布文案的稿件不会被标作完整口播。
 
-## 运行环境与成果
+## 直接运行
 
-推荐 Python 3.12，最低3.10。浏览器支持 Chromium、Chrome 和 Edge；Chromium 可由程序准备，Chrome/Edge 需要本机已安装。实时采集需要用户能看到并操作浏览器，远程无图形环境不能直接保证登录采集。
-
-程序已去除 Windows 工作台依赖，并适配 Windows、macOS 和 Linux 的浏览器与路径处理。**目前完整运行验证在 Windows 完成；macOS/Linux 尚未完成真实设备端到端验证，不承诺所有系统和芯片版本均已验证。**
-
-默认交付 `.docx` 文稿和整理记录，**生成文稿不要求安装 WPS 或 Word，也不会自动打开编辑器**。文稿可用 WPS 等支持 `.docx` 的软件查看。Skill 源码与个人工作目录分开保存，账号、登录会话、稿件不上传公开仓库。
-
-## 共享与更新，由你掌握
-
-没有共享文档也能使用。若需要在线分享，请自行创建或上传金山文档，并**自行开启共享、设置权限**。已有共享文档可由助手按说明配置；云端追加需要单独验证目标、权限、备份与测试副本，填写链接不等于同步成功。
-
-定时更新需要你明确提出，再由助手通过可用的计划任务设置；安装本身不会自动启动后台任务。电脑关机、登录失效或平台验证都会影响运行。
-
-## 关于完整性与校对
-
-采集受平台页面、登录状态、素材可用性及扫描预算影响。未核验或缺素材时保留待处理清单，不能把部分结果称为全部完成。自动校对仍可能有错字，方言、多人对白和专有名词建议重点复核；参考稿不能用于补写视频没有说过的内容。
-
-请仅整理本人创作或已获授权的素材，遵守平台规则与作品权利人的要求。
-
-<details>
-<summary>给进阶用户：直接调用脚本</summary>
+Python 3.10+。抖音完整流程见 [运行参考](references/runtime.md)：
 
 ```bash
-python3 scripts/collect.py capabilities
-python3 scripts/collect.py bootstrap --dry-run
-python3 scripts/collect.py bootstrap --models
+python scripts/collect.py overview
+python scripts/collect.py capabilities
+python scripts/collect.py bootstrap --dry-run
+python scripts/collect.py --workspace ./my-project setup --profile 'https://www.douyin.com/user/...' --min-likes 500 --strict
 ```
 
-后续使用 bootstrap 输出的 Python 路径替换下方 `python3`。`WORK` 与 `URL` 是需要替换的占位符：
+跨平台证据、监控和研究：
 
 ```bash
-python3 scripts/collect.py --workspace WORK setup --profile URL --min-likes 500 --browser chromium
-python3 scripts/collect.py --workspace WORK login
-python3 scripts/collect.py --workspace WORK organize
+python scripts/creator.py --workspace ./my-project ingest --input observation.json
+python scripts/creator.py --workspace ./my-project monitor --profile 'https://www.xiaohongshu.com/user/profile/...' --min-likes 500 --strict
+python scripts/creator.py --workspace ./my-project analyze --profile 'https://www.xiaohongshu.com/user/profile/...'
+python scripts/creator.py --workspace ./my-project rank-peers --platform xiaohongshu --input candidates.json
+python scripts/creator.py --workspace ./my-project export-docx --profile 'https://www.xiaohongshu.com/user/profile/...' --output ./文稿.docx
 ```
 
-Windows 可使用 `python`。更多参数见 [运行参考](references/runtime.md)、[格式与参考稿](references/configuration.md) 和 [共享与定时](references/sharing.md)。
+[证据格式与详细流程](references/multiplatform.md)说明如何录入主页、作品、观察时间和覆盖程度。视频转录需额外准备媒体依赖与本地模型。定期监控由具备日程能力的宿主调用采集任务；单独执行 `monitor` 只对比已导入快照。
 
-</details>
+账号会话、原视频、文稿、参考库和配置保存在用户工作目录，不应提交到公开仓库。使用自己创作或已获授权的内容；遵守目标平台的访问规则。
