@@ -6,6 +6,17 @@
 
 Collect 是一套面向短视频创作者和内容团队的对标研究工具。从筛作品、整理文稿，到追踪同赛道账号、寻找下一条选题，把研究过程留在一份能回到原作的资料里。
 
+## 复制给 Codex
+
+在 Codex 里打开你想使用 Collect 的项目，把下面整段粘贴到对话里：
+
+```text
+请在当前项目里安装并打开 Collect Skill：
+https://github.com/evelyn07lg-hub/collect-douyin-skill
+
+按仓库的安装指南操作，读取根目录的 SKILL.md。装好后直接打开 Collect，等我发博主主页。先不要采集、转录或开启监控。
+```
+
 ## 从看作品，到定选题
 
 | 你的任务 | 你会拿到 |
