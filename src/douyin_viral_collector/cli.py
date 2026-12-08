@@ -19,8 +19,20 @@ def main():
         if cmd in ('browser-check', 'browser-backfill'):
             s.add_argument('--max-scrolls', type=int, default=4 if cmd == 'browser-check' else 30, help='每个主页最多滚动轮数，0至200')
             s.add_argument('--max-details', type=int, default=6, help='本轮最多核验详情数，0至100')
-        if cmd == 'process': s.add_argument('--retry', action='store_true')
+        if cmd == 'process':
+            s.add_argument('--retry', action='store_true')
+            s.add_argument('--fetch-media', action='store_true', help='仅在已配置授权时为明确所选作品核验素材')
+            pick=s.add_mutually_exclusive_group()
+            pick.add_argument('--work-id', action='append', dest='work_ids', help='只处理指定作品；可重复，也可填 work_ref')
+            pick.add_argument('--selected', action='store_true', help='只处理已选作品，不重新采集')
         if cmd == 'import': s.add_argument('file')
+    discovery=sub.add_parser('discover',help='只采集清单，不下载识别模型或开始转录')
+    discovery.add_argument('--from-date');discovery.add_argument('--to-date')
+    discovery.add_argument('--max-scrolls',type=int,default=4);discovery.add_argument('--max-details',type=int,default=6)
+    sub.add_parser('work-list',help='查看本地达标清单、所选及待补状态，不打开浏览器')
+    choice=sub.add_parser('select',help='将要处理的作品保存到项目中')
+    selection=choice.add_mutually_exclusive_group(required=True)
+    selection.add_argument('--work-id',action='append',dest='work_ids');selection.add_argument('--all',dest='select_all',action='store_true')
     s=sub.add_parser('setup',help='首次配置目标账号和点赞门槛，默认生成本地Word')
     s.add_argument('--profile',action='append',dest='profiles');s.add_argument('--min-likes',type=int);s.add_argument('--strict',action='store_true');s.add_argument('--output-dir')
     copied=sub.add_parser('use-description',help='确认无口播后按完整发布文案收录')
@@ -30,7 +42,7 @@ def main():
     sub.add_parser('login',help='打开浏览器，登录并核对账号名称')
     sub.add_parser('organize',help='一键采集并生成Word；需要先完成setup和首次登录')
     s=sub.add_parser('export-word',help='生成Word文稿；无需金山文档')
-    s.add_argument('--input',dest='input_file');s.add_argument('--output');s.add_argument('--no-cover',action='store_true')
+    s.add_argument('--input',dest='input_file');s.add_argument('--output');s.add_argument('--no-cover',action='store_true');s.add_argument('--selected',action='store_true')
     args = vars(p.parse_args())
     command, config = args.pop('command'), args.pop('config')
     try:
@@ -64,8 +76,19 @@ def main():
             from .word_export import export_word
             from pathlib import Path
             records=json.loads(Path(args['input_file']).read_text(encoding='utf-8-sig')) if args.get('input_file') else None
+            if args['selected'] and records is not None:
+                raise ValueError('--selected 不能和 --input 同时使用。')
             service=Service(config)
-            try:output={'ok':True,'result':export_word(service,output=args.get('output'),records=records,cover=not args['no_cover'])}
+            try:
+                if args['selected']:
+                    from .storage import lock
+                    from .worklist import selected_rows
+                    with lock(service.root/'collect.lock'):
+                        wanted={(r['account_id'],r['id']) for r in selected_rows(service)}
+                        result=export_word(service,output=args.get('output'),cover=not args['no_cover'],allow_empty=True,work_keys=wanted)
+                else:
+                    result=export_word(service,output=args.get('output'),records=records,cover=not args['no_cover'])
+                output={'ok':True,'result':result}
             finally:service.store.db.close()
         elif command == 'test':
             import unittest

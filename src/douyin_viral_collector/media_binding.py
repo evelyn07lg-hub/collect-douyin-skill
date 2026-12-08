@@ -13,9 +13,8 @@ def bind_media(service, work_id, file):
     path = Path(file).resolve()
     if not path.is_file() or not path.stat().st_size:
         raise ValueError('原视频不存在或为空。')
-    rows = service.store.rows('SELECT * FROM works WHERE id=?', (str(work_id),))
-    if len(rows) != 1:
-        raise ValueError('请先在作品列表中选择唯一、已采集的作品。')
+    from .worklist import resolve_rows
+    rows = resolve_rows(service, [str(work_id)])
     row = rows[0]
     if row['status'] in ('archived', 'already_present', 'exported_local', 'ready_to_archive', 'duplicate_review', 'uncertain'):
         raise ValueError('这篇作品已有稿件或需要单独核对，不自动覆盖现有校订。')

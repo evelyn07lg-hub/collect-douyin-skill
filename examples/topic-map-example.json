@@ -1,0 +1,102 @@
+{
+  "platform": "douyin",
+  "as_of": "2026-12-08",
+  "days": 30,
+  "observations": [
+    {
+      "profile": {
+        "url": "https://www.douyin.com/user/SAMPLE0",
+        "name": "虚构账号0"
+      },
+      "observed_at": "2026-12-07T12:00:00+08:00",
+      "coverage": "partial",
+      "posts": [
+        {
+          "url": "https://www.douyin.com/note/100",
+          "title": "商品图实操",
+          "media_type": "image",
+          "published_at": "2026-12-03",
+          "caption": "演示怎么用 AI 给商品图换背景。"
+        },
+        {
+          "url": "https://www.douyin.com/note/101",
+          "title": "拍摄习惯",
+          "media_type": "text",
+          "published_at": "2026-12-04",
+          "caption": "用窗边斜光试一下不同的构图。"
+        }
+      ]
+    },
+    {
+      "profile": {
+        "url": "https://www.douyin.com/user/SAMPLE1",
+        "name": "虚构账号1"
+      },
+      "observed_at": "2026-12-07T12:00:00+08:00",
+      "coverage": "partial",
+      "posts": [
+        {
+          "url": "https://www.douyin.com/note/102",
+          "title": "商品图实操",
+          "media_type": "image",
+          "published_at": "2026-12-03",
+          "caption": "演示怎么用 AI 给商品图换背景。"
+        },
+        {
+          "url": "https://www.douyin.com/note/103",
+          "title": "拍摄习惯",
+          "media_type": "text",
+          "published_at": "2026-12-04",
+          "caption": "用窗边斜光试一下不同的构图。"
+        }
+      ]
+    },
+    {
+      "profile": {
+        "url": "https://www.douyin.com/user/SAMPLE2",
+        "name": "虚构账号2"
+      },
+      "observed_at": "2026-12-07T12:00:00+08:00",
+      "coverage": "partial",
+      "posts": [
+        {
+          "url": "https://www.douyin.com/note/104",
+          "title": "商品图实操",
+          "media_type": "image",
+          "published_at": "2026-12-03",
+          "caption": "演示怎么用 AI 给商品图换背景。"
+        },
+        {
+          "url": "https://www.douyin.com/note/105",
+          "title": "拍摄习惯",
+          "media_type": "text",
+          "published_at": "2026-12-04",
+          "caption": "用窗边斜光试一下不同的构图。"
+        }
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "name": "商品图换背景",
+      "aliases": [
+        "给商品图换背景"
+      ]
+    },
+    {
+      "name": "做一张主图要多久",
+      "aliases": [
+        "主图耗时"
+      ],
+      "questions": [
+        {
+          "text": "保留产品不变，实际做一张主图要多久？",
+          "source_url": "https://www.douyin.com/note/100"
+        }
+      ]
+    },
+    {
+      "name": "批量主图定价"
+    }
+  ]
+}

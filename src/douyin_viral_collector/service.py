@@ -92,11 +92,95 @@ class Service:
             results.append({'id': aid, 'status': status, 'error': error})
         return {'accounts': results}
 
-    def process(self, retry=False):
-        # Under OS lock, any processing state is from an interrupted previous run.
-        self.store.execute("UPDATE works SET status='discovered' WHERE status='processing'")
-        statuses = "'discovered','waiting_media','waiting_subtitles','waiting_review'" + (",'failed'" if retry else '')
-        rows = self.store.rows(f'SELECT * FROM works WHERE likes>? AND status IN ({statuses})', (self.config['threshold'],))
+    def scan_metadata(self, historical=False, max_scrolls=4, max_details=6):
+        try:
+            if self.config['mode'] == 'browser':
+                from .browser import BrowserCollector
+                prior = self.config.get('media_sources')
+                self.config['media_sources'] = dict(prior or {}, authorized_player_download=False)
+                try:
+                    report = BrowserCollector(self).run(historical=historical,
+                                                        max_scrolls=max_scrolls, max_details=max_details)
+                finally:
+                    if prior is None:self.config.pop('media_sources')
+                    else:self.config['media_sources'] = prior
+            else:
+                report = self.monitor()
+        except (RuntimeError, ImportError) as exc:
+            if not (isinstance(exc, ImportError) or str(exc).startswith('browser_unavailable')):
+                raise
+            report = {'monitor': 'browser_unavailable', 'checked_at': now()}
+        return report
+
+    def discover(self, from_date=None, to_date=None, max_scrolls=4, max_details=6):
+        from .worklist import date_filter, view
+        date_filter(from_date, to_date)
+        if not 0 <= max_scrolls <= 200 or not 0 <= max_details <= 100:
+            raise ValueError('采集预算超出允许范围。')
+        report = self.scan_metadata(historical=bool(from_date or to_date), max_scrolls=max_scrolls, max_details=max_details)
+        accounts = report.get('accounts', [])
+        failure = next((a for a in accounts if a.get('status') != 'real_monitor_ok'), None)
+        monitor = report.get('monitor') or ((failure or {}).get('status') if accounts else 'not_verified') or 'real_monitor_ok'
+        from .monitor_status import classify_monitor, STEPS
+        classified = classify_monitor(report)
+        if classified in ('login_expired', 'verification_required', 'action_required', 'rate_limited'):
+            status = classified
+            action = STEPS[classified]
+        elif monitor == 'browser_verified' and not report.get('unverified_count'):
+            status = 'verified_scan'
+            action = '检查列表并选择要整理的作品。'
+        elif monitor in ('real_monitor_ok', 'browser_partial', 'browser_verified'):
+            status = 'partial_scan'
+            action = '当前清单仅含已核实作品；如需更多，可继续补查，无须开始转录。'
+        elif monitor == 'browser_unavailable':
+            status = 'not_verified'
+            action = '先检查浏览器与运行依赖；可先用下面保存的本地清单。'
+        else:
+            status = 'not_verified'
+            action = '本轮未核实主页；可先查看已有本地记录。'
+        summary = {'status': status, 'source_status': monitor, 'next_step': action,
+                   'checked_at': report.get('checked_at'), 'details_verified': report.get('details_verified'),
+                   'unverified_count': report.get('unverified_count'),
+                   'unverified_works': report.get('unverified_candidates', []),
+                   'profiles': report.get('profiles', [])}
+        self.store.set('worklist_discovery', summary)
+        self.store.set('worklist_criteria', {'from_date': from_date, 'to_date': to_date})
+        if monitor != 'mock_only':self._record_manual_monitor(report)
+        return view(self)
+
+    def _record_manual_monitor(self, report):
+        # Monitoring state augments the result; it should never corrupt the work DB.
+        from .monitor_status import record_monitor
+        try:
+            record_monitor(self.root, report, source='manual')
+        except OSError:
+            report['monitor_status_warning'] = '本轮数据已保留，但监控状态未能保存。'
+
+    def process(self, retry=False, work_ids=None, selected=False, fetch_media=False):
+        from .worklist import resolve_rows, selected_rows, row_item
+        targeted = selected or work_ids is not None
+        targets = selected_rows(self) if selected else resolve_rows(self, work_ids or []) if targeted else []
+        statuses = {'discovered', 'waiting_media', 'waiting_subtitles', 'waiting_review'}
+        if retry or targeted:
+            statuses.add('failed')
+        media_result = None
+        if fetch_media:
+            if not targeted:
+                raise ValueError('--fetch-media 必须配合 --selected 或 --work-id。')
+            from .selected_media import fetch_selected
+            media_result = fetch_selected(self, [row for row in targets if row['status'] in statuses
+                                                  and row['likes'] > self.config['threshold']])
+            targets = resolve_rows(self, [row_item(row)['work_ref'] for row in targets])
+        # Under the project lock, processing state is always left over from an interruption.
+        if targeted:
+            statuses.add('processing')
+            rows = [row for row in targets if row['status'] in statuses
+                    and row['likes'] > self.config['threshold']]
+        else:
+            self.store.execute("UPDATE works SET status='discovered' WHERE status='processing'")
+            markers = ','.join('?' for _ in statuses)
+            rows = self.store.rows(f'SELECT * FROM works WHERE likes>? AND status IN ({markers})',
+                                   (self.config['threshold'], *sorted(statuses)))
         progress(f'待处理正文：{len(rows)} 篇')
         result = {'ready': 0, 'waiting_media': 0, 'waiting_subtitles': 0,'waiting_review':0, 'failed': 0}
         proofreader = None
@@ -168,6 +252,11 @@ class Service:
                 self.store.execute("UPDATE works SET status='failed',error=? WHERE account_id=? AND id=?", (error, *args))
                 self.store.event('processing_failed', error)
                 result['failed'] += 1
+        if targeted:
+            target_rows = resolve_rows(self, [row_item(row)['work_ref'] for row in targets])
+            result.update(items=[row_item(row) for row in target_rows],
+                          requested=len(targets), attempted=len(rows), rescanned=False)
+            if media_result is not None:result['media_check'] = media_result
         return result
 
     def archive(self):
@@ -248,7 +337,17 @@ class Service:
                 if command == 'browser-export': return collector.export_descriptions()
                 return collector.run(historical=command == 'browser-backfill', **kwargs)
             if command in ('check', 'backfill'):
-                return self.monitor(command == 'backfill')
+                report = self.monitor(command == 'backfill')
+                self._record_manual_monitor(report)
+                return report
+            if command == 'discover': return self.discover(**kwargs)
+            if command == 'monitor-only': return self.scan_metadata()
+            if command == 'work-list':
+                from .worklist import view
+                return view(self)
+            if command == 'select':
+                from .worklist import select
+                return select(self, **kwargs)
             if command == 'run':
                 backup = self.store.get('last_backup', 0)
                 if time.time() - backup > 86400:

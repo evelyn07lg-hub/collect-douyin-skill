@@ -14,7 +14,7 @@ def _date(value):
  result=publication_date(value)
  return '发布时间待获取' if result=='日期待获取' else result
 
-def export_word(service,output=None,records=None,title=None,cover=True,allow_empty=False):
+def export_word(service,output=None,records=None,title=None,cover=True,allow_empty=False,work_keys=None):
  from docx import Document
  from docx.shared import Cm,Pt,RGBColor
  from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -23,6 +23,7 @@ def export_word(service,output=None,records=None,title=None,cover=True,allow_emp
  if records is None:
   records=[]
   for row in service.store.rows('SELECT * FROM works WHERE likes>?',(threshold,)):
+   if work_keys is not None and (row['account_id'],row['id']) not in work_keys:continue
    work=json.loads(row['payload'])
    if row.get('body') and row['status'] in ('ready_to_archive','archived','already_present','exported_local'):
     records.append(dict(work,body=row['body']))
@@ -73,6 +74,7 @@ def export_word(service,output=None,records=None,title=None,cover=True,allow_emp
    kind=item.get('video_type') or ('视频文案' if item.get('content_mode')=='published_copy' else '图文' if item.get('type')=='image' else '口播视频')
    doc.add_paragraph(kind)
    if item.get('title'):doc.add_paragraph(str(item['title']))
+   if work_keys is not None and item.get('url'):doc.add_paragraph('来源：'+str(item['url']))
    for line in item['body'].splitlines():
     if line.strip():doc.add_paragraph(line.strip())
  if base and path.resolve()==base.resolve():raise ValueError('输出不能覆盖原始文档')
@@ -96,7 +98,7 @@ def export_word(service,output=None,records=None,title=None,cover=True,allow_emp
  for item in rows.values():
   grade=item.get('recognition_review','machine_unreviewed');review_counts[grade]=review_counts.get(grade,0)+1
  auto_review=bool(review_counts) and all(g in ('subtitle_assisted_unreviewed','audio_punctuation_checked','publisher_text') for g in review_counts)
- summary={'document_generated':True,'path':str(path.resolve()),'count':len(rows),'accounts':names,'pending':pending,'pending_count':len(pending),'cloud_sharing_enabled':bool(config.get('wps',{}).get('enabled')),'source':'provided_records' if explicit else 'local_collection_database','review_status':'automatic_review' if auto_review else 'unreviewed_draft','review_counts':review_counts,'works':[{'account_id':k[0],'id':k[1]} for k in rows]}
+ summary={'document_generated':True,'path':str(path.resolve()),'count':len(rows),'accounts':names,'pending':pending,'pending_count':len(pending),'cloud_sharing_enabled':bool(config.get('wps',{}).get('enabled')) and work_keys is None,'source':'provided_records' if explicit else 'local_collection_database','review_status':'automatic_review' if auto_review else 'unreviewed_draft','review_counts':review_counts,'works':[{'account_id':k[0],'id':k[1]} for k in rows]}
  if not explicit and not config.get('wps',{}).get('enabled'):
   for entry in summary['works']:
    service.store.execute("UPDATE works SET status='exported_local' WHERE account_id=? AND id=? AND status='ready_to_archive'",(entry['account_id'],entry['id']))

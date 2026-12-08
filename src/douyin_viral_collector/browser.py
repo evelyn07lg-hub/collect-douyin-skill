@@ -136,10 +136,15 @@ class BrowserCollector:
 
     def guard(self, page):
         # Visible login/verification prompts only. Do not inspect cookies/storage or page scripts.
-        for phrase in ('请完成下方验证', '拖动滑块完成拼图', '请进行安全验证', '访问过于频繁', '扫码登录', '账号密码登录'):
-            prompt = page.get_by_text(phrase, exact=True)
-            if any(prompt.nth(i).is_visible() for i in range(min(prompt.count(), 4))):
-                raise BrowserBlocked('browser_action_required: login, verification or rate limit')
+        for code, phrases in (
+            ('verification_required', ('请完成下方验证', '拖动滑块完成拼图', '请进行安全验证')),
+            ('rate_limited', ('访问过于频繁',)),
+            ('login_required', ('扫码登录', '账号密码登录')),
+        ):
+            for phrase in phrases:
+                prompt = page.get_by_text(phrase, exact=True)
+                if any(prompt.nth(i).is_visible() for i in range(min(prompt.count(), 4))):
+                    raise BrowserBlocked('browser_action_required: ' + code)
 
     def open(self, page, url):
         from playwright.sync_api import Error

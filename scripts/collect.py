@@ -32,7 +32,7 @@ def bootstrap(args):
 def capabilities():
     from douyin_viral_collector.environment_setup import choose_runtime,requirements
     python,missing=choose_runtime(ROOT,sys.executable,requirements({'proofreading':{'enabled':True}}))
-    return {'skill':'collect-douyin-skill','version':'1.0.0','platform':platform.system(),'architecture':platform.machine(),'python':str(python),'missing_dependencies':missing,'display_available':sys.platform in ('win32','darwin') or bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')),'requires':['Python 3.10+ (3.12 recommended)','browser display and user login for live collection','filesystem and subprocess access'],'desktop_workbench':False,'cloud_enabled_by_default':False}
+    return {'skill':'collect-douyin-skill','version':'2.2.0','platform':platform.system(),'architecture':platform.machine(),'python':str(python),'missing_dependencies':missing,'display_available':sys.platform in ('win32','darwin') or bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')),'requires':['Python 3.10+ (3.12 recommended)','browser display and user login for live collection','filesystem and subprocess access'],'desktop_workbench':False,'cloud_enabled_by_default':False}
 
 
 def configure(workspace,args):
@@ -89,9 +89,22 @@ def setup(workspace,args):
 
 
 def main(argv=None):
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--workspace',default=str(Path.home()/'.collect-douyin'));p.add_argument('command',help='overview, capabilities, bootstrap, setup, configure, login, organize, status, videos, export-word, or another collection command');p.add_argument('arguments',nargs=argparse.REMAINDER);a=p.parse_args(argv)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--workspace',default=str(Path.home()/'.collect-douyin'));p.add_argument('command',help='overview, capabilities, bootstrap, setup, configure, login, discover, work-list, select, process, organize, status, videos, export-word, or another collection command');p.add_argument('arguments',nargs=argparse.REMAINDER);a=p.parse_args(argv)
     workspace=Path(a.workspace).expanduser().resolve()
-    if a.command=='overview':return {'message':(ROOT/'references/overview.md').read_text(encoding='utf-8-sig'),'required':['profile'],'defaults':{'minimum_likes':500,'comparison':'>=','date_range':'all_history_with_coverage_report','existing_document':None,'format':'template_defaults','reference':None,'output_dir':'exports','schedule_enabled':False}}
+    if a.command=='overview':
+        message=(ROOT/'references/overview.md').read_text(encoding='utf-8-sig')
+        health=None
+        if (workspace/'config.json').is_file():
+            from douyin_viral_collector.monitor_status import read_status
+            try:
+                health=read_status(workspace)
+            except (ValueError,TypeError,OSError):
+                pass
+        if health:
+            label={'manual':'手动','automatic_verified':'自动已核验','configured_unverified':'配置待核验'}[health['mode']]
+            detail=f"- **账号监控：** {label}；上次成功：{health['last_success_at'] or '尚无成功记录'}；下次：{health['next_run_at'] or '未核验'}。{health['next_step']}"
+            message='\n'.join(detail if line.startswith('- **账号监控：**') else line for line in message.split('\n'))
+        return {'message':message,'monitor_health':health,'required':['profile'],'defaults':{'minimum_likes':500,'comparison':'>=','date_range':'all_history_with_coverage_report','existing_document':None,'format':'template_defaults','reference':None,'output_dir':'exports','schedule_enabled':False}}
     if a.command=='capabilities':return capabilities()
     if a.command=='bootstrap':return bootstrap(a.arguments)
     workspace.mkdir(parents=True,exist_ok=True)
