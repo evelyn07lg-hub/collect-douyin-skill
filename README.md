@@ -8,13 +8,16 @@ Collect 是一套面向短视频创作者和内容团队的对标研究工具。
 
 ## 复制给 Codex
 
-在 Codex 里打开你想使用 Collect 的项目，把下面整段粘贴到对话里：
+打开你想使用 Collect 的项目，点击代码框右上角的复制按钮，把整段粘贴到 Codex。安装完成后，再在对话里发博主主页。
 
 ```text
-请在当前项目里安装并打开 Collect Skill：
-https://github.com/evelyn07lg-hub/collect-douyin-skill
+请帮我在当前 Codex 项目里安装并打开 Collect Skill。
+仓库：https://github.com/evelyn07lg-hub/collect-douyin-skill
 
-按仓库的安装指南操作，读取根目录的 SKILL.md。装好后直接打开 Collect，等我发博主主页。先不要采集、转录或开启监控。
+1. 确认当前项目根目录。若还没打开项目，只提示我先打开一个文件夹，不要装到系统目录。
+2. 下载主分支源码并解压，把含 SKILL.md 的整个目录安装到项目的 .agents/skills/collect-douyin-skill/。确保 SKILL.md 直接在该目录内，不要多套一层，也不要只复制 SKILL.md。若已有安装，先检查，别直接覆盖。
+3. 从安装目录读取 SKILL.md 和 references/hosts.md。用本机 Python 3.10 或以上运行 python scripts/collect.py overview，确认能返回 Collect 首页。如果文件装好了，但当前会话还识别不到 Skill，请告诉我在同一项目里新开对话，再输入「打开 Collect」。
+4. 直接展示 Collect 首页和常用入口，等我发博主主页。安装自检不需要登录抖音、下载转录模型、采集作品或开启监控。如果步骤失败，告诉我卡在哪一步、下一步怎么做，不要把下载成功说成已经可用。
 ```
 
 ## 从看作品，到定选题
