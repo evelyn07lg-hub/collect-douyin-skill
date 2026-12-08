@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="316" viewBox="0 0 960 316" role="img" aria-labelledby="title desc">
+  <title id="title">Collect 内容研究台</title>
+  <desc id="desc">左侧介绍从对标账号到下一条选题的工作流，右侧是示例作品清单及选题线索。</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#101815"/><stop offset="1" stop-color="#17221e"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="959" height="315" rx="22" fill="url(#background)" stroke="#2e4038"/>
+  <path d="M400 28v260" stroke="#2e4038"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+    <rect x="38" y="43" width="22" height="22" rx="6" fill="#a5e8c7"/>
+    <path d="M44 55l4 4 7-9" fill="none" stroke="#17251f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="70" y="59" fill="#a5e8c7" font-size="13" font-weight="600" letter-spacing="2.1">COLLECT / CREATOR DESK</text>
+    <text x="37" y="122" fill="#f6faf7" font-size="34" font-weight="700">从对标账号</text>
+    <text x="37" y="169" fill="#f6faf7" font-size="34" font-weight="700">找到下一条选题</text>
+    <text x="39" y="213" fill="#b4c6bc" font-size="16">筛作品 · 拆口播 · 找内容空位</text>
+    <text x="39" y="275" fill="#a5e8c7" font-size="13" font-weight="600" letter-spacing="1.3">RESEARCH  /  TRANSCRIPT  /  TOPIC MAP</text>
+    <rect x="433.5" y="29.5" width="489" height="257" rx="15" fill="#1b2822" stroke="#3a5045"/>
+    <text x="454" y="58" fill="#e4eee8" font-size="16" font-weight="650">作品清单</text>
+    <rect x="836" y="42" width="65" height="23" rx="6" fill="#2d3f35"/>
+    <text x="868.5" y="58" text-anchor="middle" fill="#bed2c6" font-size="12">示例数据</text>
+    <text x="454" y="86" fill="#a5e8c7" font-size="13">抖音 · 近 30 天 · 1 万赞以上</text>
+    <path d="M454 99.5h448m-448 44h448m-448 43h448" stroke="#3a5045"/>
+    <text x="455" y="126" fill="#ebf4ee" font-size="15">第一次接单，怎么跟客户报价</text>
+    <text x="878" y="126" text-anchor="end" fill="#d2e3d9" font-size="14">18,420 赞</text>
+    <text x="455" y="168" fill="#ebf4ee" font-size="15">为什么我不按小时收费</text>
+    <text x="878" y="168" text-anchor="end" fill="#d2e3d9" font-size="14">12,650 赞</text>
+    <rect x="454" y="204" width="448" height="62" rx="9" fill="#294237"/>
+    <text x="470" y="226" fill="#a5e8c7" font-size="12" font-weight="600">选题空位地图 · 待验证线索</text>
+    <text x="470" y="249" fill="#f0faf3" font-size="15" font-weight="600">客户预算砍一半，该降价还是减交付？</text>
+  </g>
+</svg>
