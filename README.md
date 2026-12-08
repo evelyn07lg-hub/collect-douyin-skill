@@ -4,15 +4,7 @@
 
 [**↓ 下载 Collect**](https://github.com/evelyn07lg-hub/collect-douyin-skill/archive/refs/heads/main.zip)　·　[安装指南](references/hosts.md)　·　[查看选题地图示例](references/topic-map.md)
 
-把想研究的博主主页发给 Collect。它会按时间和点赞筛出作品，你选中哪几条，就把哪几条整理成带原作链接的 Word。研究多个账号时，还可以对比他们反复在讲什么、观众在问什么，找一个值得自己试拍的切口。
-
-## 发一个链接，开始第一次研究
-
-按 [安装指南](references/hosts.md) 加载 Collect 后，把下面这句话连同博主主页一起发给助手：
-
-> 帮我筛这个抖音博主最近 30 天点赞过 1 万的作品，先给我清单，附上发布日期、点赞数和原作链接。等我选完，再整理成 Word。
-
-也可以直接发 **「打开 Collect」**，从菜单选择你要做的事。
+Collect 是一套面向短视频创作者和内容团队的对标研究工具。从筛作品、整理文稿，到追踪同赛道账号、寻找下一条选题，把研究过程留在一份能回到原作的资料里。
 
 ## 从看作品，到定选题
 
