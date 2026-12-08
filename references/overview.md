@@ -1,5 +1,7 @@
 # Collect · 创作者文稿与内容情报
 
+![Collect 产品展示：示例作品清单与选题卡](https://raw.githubusercontent.com/evelyn07lg-hub/collect-douyin-skill/main/assets/collect-overview.svg)
+
 把你想研究的博主主页发给我。Collect 可以帮你做四件事：
 
 1. **筛作品，整理成文稿**：告诉我你想整理多少赞以上的作品，比如「1 万赞以上」。我先给你清单，再把你选中的视频口播或图文整理成 Word。
