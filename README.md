@@ -11,13 +11,15 @@ Collect 是一套面向短视频创作者和内容团队的对标研究工具。
 打开你想使用 Collect 的项目，点击代码框右上角的复制按钮，把整段粘贴到 Codex。安装完成后，再在对话里发博主主页。
 
 ```text
-请帮我在当前 Codex 项目里安装并打开 Collect Skill。
-仓库：https://github.com/evelyn07lg-hub/collect-douyin-skill
+请在当前 Codex 项目里安装或更新 Collect Skill，然后打开它。
 
-1. 确认当前项目根目录。若还没打开项目，只提示我先打开一个文件夹，不要装到系统目录。
-2. 下载主分支源码并解压，把含 SKILL.md 的整个目录安装到项目的 .agents/skills/collect-douyin-skill/。确保 SKILL.md 直接在该目录内，不要多套一层，也不要只复制 SKILL.md。若已有安装，先检查，别直接覆盖。
-3. 从安装目录读取 SKILL.md 和 references/hosts.md。用本机 Python 3.10 或以上运行 python scripts/collect.py overview，确认能返回 Collect 首页。如果文件装好了，但当前会话还识别不到 Skill，请告诉我在同一项目里新开对话，再输入「打开 Collect」。
-4. 直接展示 Collect 首页和常用入口，等我发博主主页。安装自检不需要登录抖音、下载转录模型、采集作品或开启监控。如果步骤失败，告诉我卡在哪一步、下一步怎么做，不要把下载成功说成已经可用。
+仓库：https://github.com/evelyn07lg-hub/collect-douyin-skill
+下载：https://github.com/evelyn07lg-hub/collect-douyin-skill/archive/refs/heads/main.zip
+
+1. 确认当前项目根目录。没有打开项目的话，请先让我选一个文件夹，不要装到系统目录。
+2. 从上面的 main 分支链接下载最新源码，不要复用旧压缩包或缓存。把含 SKILL.md 的完整目录装到 .agents/skills/collect-douyin-skill/，确认 SKILL.md 就在这层目录。若项目已有旧版，先把旧 Skill 文件备份到 .agents/skills/ 之外，再更新。不要覆盖或删除我的作品、文稿、配置或登录数据，也不要替换其他项目的 Skill。
+3. 确认当前会话实际读取的是本项目这份 SKILL.md，并检查同目录的 references/overview.md。新版必须有「09 · 选题空位地图」。如果只看到 01–08，别继续显示旧菜单；先检查是否读到了另一份 Collect。必要时告诉我在同一项目新开对话，再输入「打开 Collect」。
+4. 在 Skill 目录用 Python 3.10 或以上运行 python scripts/collect.py overview，确认返回的也是含 09 的首页。通过后，直接展示新版首页，等我发博主主页。如果不能运行，告诉我具体卡在哪一步，别把下载成功说成已经可用。自检时不要登录抖音、下载模型、采集作品、转录或开启监控。
 ```
 
 ## 从看作品，到定选题
