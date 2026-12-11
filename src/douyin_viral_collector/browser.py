@@ -138,7 +138,8 @@ class BrowserCollector:
         # Visible login/verification prompts only. Do not inspect cookies/storage or page scripts.
         for code, phrases in (
             ('verification_required', ('请完成下方验证', '拖动滑块完成拼图', '请进行安全验证')),
-            ('rate_limited', ('访问过于频繁',)),
+            ('rate_limited', ('访问过于频繁', '请求过于频繁', '操作过于频繁', '请求频繁，请稍后再试')),
+            ('site_unavailable', ('服务器出现问题', '服务器出现问题，请稍后再试', '服务器出现了一点问题', '服务器繁忙，请稍后再试', '服务器开小差了')),
             ('login_required', ('扫码登录', '账号密码登录')),
         ):
             for phrase in phrases:
@@ -149,10 +150,18 @@ class BrowserCollector:
     def open(self, page, url):
         from playwright.sync_api import Error
         navigation_failed = False
+        response = None
         try:
-            page.goto(url, wait_until='domcontentloaded', timeout=45000)
+            response = page.goto(url, wait_until='domcontentloaded', timeout=45000)
         except Error:
             navigation_failed = True
+        status = getattr(response, 'status', None)
+        if status == 429:
+            raise BrowserBlocked('browser_action_required: rate_limited')
+        if status in (401, 403):
+            raise BrowserBlocked('browser_action_required: access_denied')
+        if isinstance(status, int) and 500 <= status < 600:
+            raise BrowserBlocked('browser_action_required: site_unavailable')
         page.wait_for_timeout(1800)
         self.guard(page)
         if page.url.split('?')[0].rstrip('/') != url:
@@ -165,7 +174,12 @@ class BrowserCollector:
     def scan_profile(self, page, profile, historical, max_scrolls):
         url = 'https://www.douyin.com/user/' + profile['sec_uid']
         self.open(page, url)
-        page.wait_for_function('document.querySelectorAll("a .author-card-user-video-like").length>0', timeout=20000)
+        try:
+            page.wait_for_function('document.querySelectorAll("a .author-card-user-video-like").length>0', timeout=20000)
+        except Exception:
+            self.guard(page)  # The page may show a block after initial navigation.
+            raise BrowserBlocked('browser_action_required: listing_unreadable') from None
+        self.guard(page)
         if page.title() != profile['name'] + '的抖音 - 抖音':
             raise BrowserBlocked('profile_identity_changed: review nickname')
         seen, stale, total = set(), 0, None
@@ -322,6 +336,9 @@ class BrowserCollector:
         rows = self.store.rows("""SELECT c.*,w.status AS work_status,w.likes AS previous_likes FROM browser_candidates c LEFT JOIN works w
             ON c.account_id=w.account_id AND c.id=w.id
             WHERE w.status IS NULL OR w.status NOT IN ('archived','already_present','duplicate_review')""")
+        scope = {PUBLIC_PREFIX + p['sec_uid'] for p in self.config.get('public_profiles', []) if p.get('sec_uid')}
+        if 'public_profiles' in self.config:
+            rows = [r for r in rows if r['account_id'] in scope]
         rows = [r for r in rows if json.loads(r['payload']).get('profile_card_verified')]
         if self.config.get('append_policy'):
             from .append_policy import ensure_baseline
@@ -342,8 +359,15 @@ class BrowserCollector:
         for row in fresh:
             buckets.setdefault(row['account_id'],[]).append(row)
         for bucket in buckets.values():
-            bucket.sort(key=lambda r:((json.loads(r['payload']).get('likes_exact_display') is not None and json.loads(r['payload'])['likes_exact_display']<=self.config['threshold']),bool(json.loads(r['payload']).get('is_pinned')),
-                json.loads(r['payload']).get('listing_order',1000000),r['id']))
+            def priority(row):
+                card = json.loads(row['payload'])
+                interval = count_interval(card.get('likes_display'))
+                threshold = self.config['threshold']
+                # Above-threshold candidates first, unresolved next, verified low display last.
+                band = 1 if interval is None else (0 if interval[0] > threshold else
+                        2 if interval[1] is not None and interval[1] <= threshold else 1)
+                return band, bool(card.get('is_pinned')), card.get('listing_order', 1000000), row['id']
+            bucket.sort(key=priority)
         chosen = []
         while len(chosen) < max(0,limit-reserved) and any(buckets.values()):
             for account in sorted(buckets):
@@ -381,8 +405,15 @@ class BrowserCollector:
     def run(self, historical=False, max_scrolls=4, max_details=6):
         if not 0 <= max_scrolls <= 200 or not 0 <= max_details <= 100:
             raise ValueError('browser budgets out of bounds')
+        configured = self.config.get('public_profiles', [])
+        profiles = [p for p in configured if p.get('name_verified') and p.get('name')]
+        issues = [{'profile': p.get('name') or p.get('sec_uid'), 'error': 'profile_unverified'}
+                  for p in configured if p not in profiles]
+        if not profiles:
+            return {'monitor': 'browser_action_required', 'blocked': 'profile_unverified',
+                    'profiles': [], 'issues': issues, 'details_verified': 0, 'checked_at': now()}
         from playwright.sync_api import sync_playwright
-        scans, checked, issues, blocked = [], 0, [], None
+        scans, checked, blocked = [], 0, None
         with sync_playwright() as p:
             try:
                 context = p.chromium.launch_persistent_context(browser_options(self.service.config,self.root)[0],
@@ -390,7 +421,6 @@ class BrowserCollector:
             except Exception:
                 raise RuntimeError('browser_unavailable: close the probe browser before retrying; check Edge installation') from None
             try:
-                profiles = [v for v in self.config.get('public_profiles', []) if v.get('name_verified') and v.get('name')]
                 for profile in profiles:
                     page = context.new_page()
                     try:

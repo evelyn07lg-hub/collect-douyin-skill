@@ -138,7 +138,22 @@ class Service:
         else:
             status = 'not_verified'
             action = '本轮未核实主页；可先查看已有本地记录。'
+        blocked_reason = str(report.get('blocked') or '')
+        marker = blocked_reason.removeprefix('browser_action_required: ')
+        detail_states = {
+            'site_unavailable': ('site_unavailable', '抖音页面返回服务器错误，已停止本轮。'),
+            'access_denied': ('access_denied', '平台未允许当前会话访问，已停止本轮。'),
+            'listing_unreadable': ('listing_unreadable', '主页的作品列表未能读取，已停止本轮。'),
+            'profile_unverified': ('profile_unverified', '还没核对博主主页，请提供准确的主页链接并在浏览器确认账号。'),
+        }
+        if marker in detail_states:
+            status, action = detail_states[marker]
+        scans = report.get('profiles', [])
+        coverage_complete = (status == 'verified_scan' and bool(scans)
+                             and all(p.get('historical_complete') and p.get('observed', 0) > 0 for p in scans)
+                             and report.get('unverified_count') == 0 and not report.get('issues'))
         summary = {'status': status, 'source_status': monitor, 'next_step': action,
+                   'coverage_complete': coverage_complete, 'blocked_reason': blocked_reason or None,
                    'checked_at': report.get('checked_at'), 'details_verified': report.get('details_verified'),
                    'unverified_count': report.get('unverified_count'),
                    'unverified_works': report.get('unverified_candidates', []),

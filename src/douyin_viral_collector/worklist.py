@@ -82,9 +82,12 @@ def view(service):
     run = service.store.get('worklist_discovery')
     chosen = set(service.store.get('worklist_selection', []))
     items, pending = [], []
+    browsed = service.config.get('public_profiles', [])
+    account_scope = ({'douyin-public:' + p['sec_uid'] for p in browsed if p.get('sec_uid')}
+                     if service.config.get('mode') == 'browser' and browsed else None)
     for row in service.store.rows('SELECT * FROM works WHERE likes>? ORDER BY likes DESC, account_id, id',
                                   (service.config['threshold'],)):
-        if row['status'] == 'baseline_ignored':
+        if (account_scope is not None and row['account_id'] not in account_scope) or row['status'] == 'baseline_ignored':
             continue
         item = row_item(row)
         published = _day(item['published_at'])
@@ -100,7 +103,29 @@ def view(service):
     last_export = service.store.get('last_word_export')
     last_export = (last_export if isinstance(last_export, dict) and last_export.get('path')
                    and Path(last_export['path']).is_file() else None)
-    return {'criteria': criteria, 'last_confirmed_export':last_export,
+    state = (run or {}).get('status')
+    complete = bool((run or {}).get('coverage_complete')) and not pending
+    labels = {
+        'rate_limited': '抖音显示访问频率受限，已停止本轮。',
+        'site_unavailable': '抖音页面返回服务器错误，已停止本轮。',
+        'access_denied': '抖音未允许当前会话访问，已停止本轮。',
+        'listing_unreadable': '本轮没能读取主页作品列表。',
+        'profile_unverified': '本轮尚未核实博主主页。',
+        'login_expired': '当前浏览器未登录或登录已失效。',
+        'verification_required': '抖音要求先完成页面显示的验证。',
+        'not_verified': '本轮未取得可核实的完整作品数据。',
+        'partial_scan': '只核实了部分作品，清单未覆盖全部。',
+    }
+    if complete:
+        result_state = 'verified_matches' if items else 'verified_no_matches'
+        result_message = '以下作品达到点赞门槛。' if items else '已核验的完整范围内，没有达到本次门槛的作品。'
+    else:
+        result_state = 'partial_matches' if items else 'inconclusive'
+        result_message = labels.get(state, '未完成完整核验。')
+        result_message += ('以下是已保存的达标记录，不代表本次全部结果。' if items
+                           else '目前不能判断有没有达标作品。')
+    return {'criteria': criteria, 'result_state': result_state, 'result_message': result_message,
+            'can_report_no_matches': result_state == 'verified_no_matches', 'last_confirmed_export':last_export,
             'pending_status_counts': {s: sum(w['status'] == s for w in items)
                                       for s in NEXT_STEP if any(w['status'] == s for w in items)},
             'minimum_likes': service.config['threshold'] + 1,

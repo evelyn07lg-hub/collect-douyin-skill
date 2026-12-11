@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="272" viewBox="0 0 960 272" role="img" aria-labelledby="t d">
+<title id="t">Collect 对标工作台</title>
+<desc id="d">从一个主页出发，发现同类账号，比较作品样本，最后保存名单和简报。</desc>
+<defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#101815"/><stop offset="1" stop-color="#192820"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="959" height="271" rx="22" fill="url(#g)" stroke="#334b40"/>
+<g font-family="Inter, system-ui, 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif">
+<text x="36" y="36" fill="#a5e8c7" font-size="13" font-weight="600" letter-spacing="2">COLLECT / CREATOR RESEARCH</text>
+<text x="36" y="86" fill="#f2f8f4" font-size="34" font-weight="700">从一个主页，找到值得研究的同行</text>
+<g fill="#1c2c24" stroke="#3a5045">
+<rect x="36" y="115" width="284" height="122" rx="12"/>
+<rect x="338" y="115" width="284" height="122" rx="12"/>
+<rect x="640" y="115" width="284" height="122" rx="12"/>
+</g>
+<g fill="#a5e8c7" font-size="13" font-weight="650" letter-spacing="1.1">
+<text x="55" y="144">01 / DISCOVER</text><text x="357" y="144">02 / COMPARE</text><text x="659" y="144">03 / SAVE</text>
+</g>
+<g fill="#f2f8f4" font-size="22" font-weight="700">
+<text x="55" y="181">找同类账号</text><text x="357" y="181">比较作品样本</text><text x="659" y="181">建立同行名单</text>
+</g>
+<g fill="#b4c6bc" font-size="14">
+<text x="55" y="211">按题材、受众和拍法找同行</text><text x="357" y="211">看近期互动和原作依据</text><text x="659" y="211">收藏、导出、继续做选题</text>
+</g>
+</g>
+</svg>

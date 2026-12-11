@@ -1,0 +1,103 @@
+[
+  {
+    "profile": {
+      "url": "https://www.douyin.com/user/SAMPLE0",
+      "name": "虚构账号0"
+    },
+    "observed_at": "2026-12-07T12:00:00+08:00",
+    "coverage": "partial",
+    "posts": [
+      {
+        "url": "https://www.douyin.com/note/100",
+        "title": "商品图实操",
+        "media_type": "image",
+        "published_at": "2026-12-03",
+        "caption": "演示怎么用 AI 给商品图换背景。",
+        "likes": 1300,
+        "comments": 50,
+        "favorites": 20
+      },
+      {
+        "url": "https://www.douyin.com/note/101",
+        "title": "拍摄习惯",
+        "media_type": "text",
+        "published_at": "2026-12-04",
+        "caption": "用窗边斜光试一下不同的构图。",
+        "likes": 2020,
+        "comments": 100,
+        "favorites": 35
+      }
+    ],
+    "why": "演示用：同样围绕商品图与小商家内容。",
+    "keywords": [
+      "AI商品图"
+    ]
+  },
+  {
+    "profile": {
+      "url": "https://www.douyin.com/user/SAMPLE1",
+      "name": "虚构账号1"
+    },
+    "observed_at": "2026-12-07T12:00:00+08:00",
+    "coverage": "partial",
+    "posts": [
+      {
+        "url": "https://www.douyin.com/note/102",
+        "title": "商品图实操",
+        "media_type": "image",
+        "published_at": "2026-12-03",
+        "caption": "演示怎么用 AI 给商品图换背景。",
+        "likes": 2600,
+        "comments": 50,
+        "favorites": 40
+      },
+      {
+        "url": "https://www.douyin.com/note/103",
+        "title": "拍摄习惯",
+        "media_type": "text",
+        "published_at": "2026-12-04",
+        "caption": "用窗边斜光试一下不同的构图。",
+        "likes": "1万+",
+        "comments": 100,
+        "favorites": 55
+      }
+    ],
+    "why": "演示用：同样围绕商品图与小商家内容。",
+    "keywords": [
+      "AI商品图"
+    ]
+  },
+  {
+    "profile": {
+      "url": "https://www.douyin.com/user/SAMPLE2",
+      "name": "虚构账号2"
+    },
+    "observed_at": "2026-12-07T12:00:00+08:00",
+    "coverage": "partial",
+    "posts": [
+      {
+        "url": "https://www.douyin.com/note/104",
+        "title": "商品图实操",
+        "media_type": "image",
+        "published_at": "2026-12-03",
+        "caption": "演示怎么用 AI 给商品图换背景。",
+        "likes": 3900,
+        "comments": 50,
+        "favorites": 60
+      },
+      {
+        "url": "https://www.douyin.com/note/105",
+        "title": "拍摄习惯",
+        "media_type": "text",
+        "published_at": "2026-12-04",
+        "caption": "用窗边斜光试一下不同的构图。",
+        "likes": 4620,
+        "comments": 100
+      }
+    ],
+    "why": "演示用：同样围绕商品图与小商家内容。",
+    "keywords": [
+      "AI商品图"
+    ]
+  }
+]
