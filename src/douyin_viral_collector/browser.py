@@ -137,6 +137,10 @@ class BrowserCollector:
         return {'remembered': count, 'source': 'saved_evidence', 'historical_complete': False}
 
     def guard(self, page):
+        # Match the visible works-area banner; an error page is not an empty account.
+        banner=page.get_by_text(re.compile(r'^服务异常[，,]\s*重新\s*刷新\s*拉取数据$'))
+        if banner.count() and banner.first.is_visible():
+            raise BrowserBlocked('browser_action_required: site_unavailable')
         # Visible login/verification prompts only. Do not inspect cookies/storage or page scripts.
         for code, phrases in (
             ('verification_required', ('请完成下方验证', '拖动滑块完成拼图', '请进行安全验证')),
@@ -274,7 +278,15 @@ class BrowserCollector:
             published = scope.locator('.mbFdUIBS').inner_text()
             work_id = None
         remaining = scope.get_by_role('button', name='展开', exact=True)
-        evidence = {'url': page.url, 'author_urls': authors, 'work_id': work_id,
+        # The matched homepage card is already scoped to this work; it is legitimate
+        # evidence when the detail view changed its metric layout, but not when it
+        # explicitly displays a newer lower count. Identity checks still run below.
+        likes_basis='detail'
+        if (self.config.get('transcript_batch') and not display.strip() and
+                card.get('profile_card_verified') and card.get('likes_display')):
+            display=str(card['likes_display'])
+            likes_basis='matched_homepage_card'
+        evidence = {'url': page.url, 'author_urls': authors, 'work_id': work_id,'likes_display_basis':likes_basis,
             'likes_display': display.strip(), 'comments_display': comments,
             'favorites_display': favorites, 'shares_display': shares, 'description': description,
             'published_at': published.removeprefix('发布时间：').strip(),
@@ -289,7 +301,13 @@ class BrowserCollector:
         from .append_policy import eligible
         decision, reason = eligible(work, self.store, self.config)
         work['eligible_for_append'], work['eligibility_reason'] = decision, reason
-        if decision and work['type'] == 'video' and work.get('content_mode') != 'published_copy' and self.config.get('media_sources', {}).get('authorized_player_download'):
+        # For the explicit batch request, use the same inclusive displayed threshold as screening.
+        capture_allowed=decision
+        if not self.config.get('append_policy') and 'minimum_likes' in self.config and not work.get('likes_exact'):
+            from .likes_display import shown_meets
+            by_display=shown_meets(work.get('likes_display'),self.config['minimum_likes'])
+            if by_display is not None:capture_allowed=by_display
+        if capture_allowed and work['type'] == 'video' and work.get('content_mode') != 'published_copy' and self.config.get('media_sources', {}).get('authorized_player_download'):
             existing = self.store.rows('SELECT payload FROM works WHERE account_id=? AND id=?', (work['account_id'],work['id']))
             prior_media = json.loads(existing[0]['payload']).get('media', []) if existing else []
             if isinstance(prior_media, str):prior_media = [prior_media]

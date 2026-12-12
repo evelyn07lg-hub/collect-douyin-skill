@@ -1,3 +1,4 @@
+importScripts('recorder-worker.js');
 // Only navigates one tab when the user clicks a link in Collect. No fetches or scheduled searches.
 function checked(raw, kind) {
   try {

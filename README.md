@@ -19,7 +19,7 @@ Collect 是一套面向短视频创作者和内容团队的对标研究工具。
 1. 确认当前项目根目录。没有打开项目的话，请先让我选一个文件夹，不要装到系统目录。
 2. 从上面的 main 分支链接下载最新源码，不要复用旧压缩包或缓存。把含 SKILL.md 的完整目录装到 .agents/skills/collect-douyin-skill/，确认 SKILL.md 就在这层目录。若项目已有旧版，先把旧 Skill 文件备份到 .agents/skills/ 之外，再更新。不要覆盖或删除我的作品、文稿、配置或登录数据，也不要替换其他项目的 Skill。
 3. 确认当前会话实际读取的是本项目这份 SKILL.md，并检查同目录的 references/overview.md。新版必须有「09 · 选题空位地图」，并且 Skill 根目录内有 scripts/peer-desk.py；缺少任一项就重新核对下载和安装目录。如果只看到 01–08，别继续显示旧菜单；先检查是否读到了另一份 Collect。必要时告诉我在同一项目新开对话，再输入「打开 Collect」。
-4. 在 Skill 目录用 Python 3.10 或以上运行 python scripts/collect.py overview，确认返回的也是含 09 的首页。通过后，直接展示新版首页，等我发博主主页。如果不能运行，告诉我具体卡在哪一步，别把下载成功说成已经可用。自检时不要登录抖音、下载模型、采集作品、转录或开启监控。
+4. 在 Skill 目录用 Python 3.10 或以上运行 python scripts/collect.py overview，确认返回的也是含 09 的首页。再运行 python scripts/collect.py transcript-auto --help，确认「一句话出逐字稿」入口已安装。通过后，直接展示新版首页，等我发博主主页。如果不能运行，告诉我具体卡在哪一步，别把下载成功说成已经可用。自检时不要登录抖音、下载模型、采集作品、转录或开启监控。
 ```
 
 ## 从看作品，到定选题
@@ -62,6 +62,14 @@ Collect 是一套面向短视频创作者和内容团队的对标研究工具。
 [下载源码 ZIP](https://github.com/evelyn07lg-hub/collect-douyin-skill/archive/refs/heads/main.zip)并解压，按[浏览器浮窗安装指南](references/browser-float.md)在电脑版 Chrome 或 Edge 单独加载 `browser-extension` 文件夹。「复制给 Codex」只安装 Skill，不会替你安装浏览器扩展。
 
 浮窗只读当前抖音页面已加载的样本，不代表完整作品历史；收藏保存在本机。
+
+## 一句话出逐字稿
+
+可以直接说：**「把这个博主 3 万赞及以上的作品整理成逐字稿 Word，页面显示 3.0 万也算。」**
+
+在浏览器已登录、确认有权转录且本地语音模型准备好后，Collect 会核对主页、按显示点赞数筛作品，再为选中的视频取可用原声或字幕、自动转写并生成 Word。**不用逐条勾选或点录音。** 原声拿不到的条目会单列状态，已经完成的稿照常交付；发布文案和 AI 章节摘要不会冒充逐字稿。
+
+语音转写、字幕对齐和 Word 在本机完成，只有需要复听的片段才交给助手复核。本人授权作品可选用抖音官方 CLI 的作品文本，来源会单独标清。详见[一句话逐字稿使用说明](references/one-request.md)。
 
 <details>
 <summary>支持的助手与使用条件</summary>

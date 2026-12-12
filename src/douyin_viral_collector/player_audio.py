@@ -38,20 +38,22 @@ def record_visible_audio(page,work,root):
  assert duration and 1<duration<=600,'Recording duration out of budget'
  result=v.evaluate('''async(v,expected)=>{
   if(location.pathname.replace(/\\/$/,'')!==expected)throw new Error('Work changed');
+  if(v.mediaKeys)throw new Error('Protected media is not recorded');
   if(typeof v.captureStream!=='function')throw new Error('Player does not allow ordinary audio capture');
   v.pause();v.playbackRate=1;
   if(v.currentTime>.03)await new Promise((resolve,reject)=>{let timer=setTimeout(()=>reject(new Error('Player rewind incomplete')),8000);v.addEventListener('seeked',()=>{clearTimeout(timer);resolve()},{once:true});v.currentTime=0;});
   let stream=v.captureStream(),tracks=stream.getAudioTracks();
-  if(tracks.length!==1||tracks[0].muted)throw new Error('Player audio unavailable or capture restricted');
+  if(tracks.length!==1)throw new Error('Player audio unavailable or capture restricted');
   let audio=new MediaStream(tracks),chunks=[],recorder=new MediaRecorder(audio,{mimeType:'audio/webm;codecs=opus'}),duration=v.duration,started=performance.now();
   return await new Promise((resolve,reject)=>{
-   let complete=false,failed=null,lastTime=v.currentTime,startUrl=location.href;
-   let monitor=setInterval(()=>{let same=location.pathname.replace(/\\/$/,'')===expected;if(same)lastTime=Math.max(lastTime,v.currentTime);if(!same){complete=lastTime>=duration-1;if(!complete)failed='Work changed before audio completed';if(recorder.state!=='inactive')recorder.stop();}},200);
+   let complete=false,failed=null,hadAudible=false,lastTime=v.currentTime,startUrl=location.href;
+   let monitor=setInterval(()=>{let same=location.pathname.replace(/\\/$/,'')===expected;if(same){lastTime=Math.max(lastTime,v.currentTime);if(!tracks[0].muted&&v.currentTime>.15)hadAudible=true;}if(!same){complete=lastTime>=duration-1;if(!complete)failed='Work changed before audio completed';if(recorder.state!=='inactive')recorder.stop();}},200);
    let timer=setTimeout(()=>{failed='Recording incomplete: time budget exceeded';if(recorder.state!=='inactive')recorder.stop()},(duration*2+60)*1000);
    let ended=()=>{complete=v.currentTime>=duration-1&&location.pathname.replace(/\\/$/,'')===expected;recorder.stop()};
    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
    recorder.onerror=e=>{failed='Player recording failed';if(recorder.state!=='inactive')recorder.stop()};
-   recorder.onstop=async()=>{clearTimeout(timer);clearInterval(monitor);v.removeEventListener('ended',ended,true);complete=complete||(lastTime>=duration-1&&(performance.now()-started)/1000>=duration*.97);if(failed||!complete)return reject(new Error(failed||'Player ended before complete recording'));let blob=new Blob(chunks,{type:'audio/webm'}),bytes=new Uint8Array(await blob.arrayBuffer()),pieces=[];for(let i=0;i<bytes.length;i+=32768)pieces.push(String.fromCharCode(...bytes.subarray(i,i+32768)));resolve({complete:true,duration,elapsed:(performance.now()-started)/1000,url:startUrl,final_url:location.href,observed_through:lastTime,base64:btoa(pieces.join(''))});};
+   recorder.onstop=async()=>{clearTimeout(timer);clearInterval(monitor);v.removeEventListener('ended',ended,true);complete=complete||(lastTime>=duration-1&&(performance.now()-started)/1000>=duration*.97);if(failed||!complete||!hadAudible)return reject(new Error(failed||'Player ended before complete recording'));let blob=new Blob(chunks,{type:'audio/webm'}),bytes=new Uint8Array(await blob.arrayBuffer()),pieces=[];for(let i=0;i<bytes.length;i+=32768)pieces.push(String.fromCharCode(...bytes.subarray(i,i+32768)));resolve({complete:true,duration,elapsed:(performance.now()-started)/1000,url:startUrl,final_url:location.href,observed_through:lastTime,base64:btoa(pieces.join(''))});};
+   v.addEventListener('encrypted',()=>{failed='Protected media is not recorded';if(recorder.state!=='inactive')recorder.stop()},{once:true});
    v.addEventListener('ended',ended,{once:true,capture:true});recorder.start(1000);v.play().catch(()=>{failed='Normal playback needs user action';recorder.stop()});
   });
  }''',expected)

@@ -7,7 +7,7 @@ const sample=(n,likes,more={})=>({visible:true,url:'/video/'+n,alt:'测试商家
 const obs=(cards,more={})=>M.snapshot({url:u,title:'测试商家的抖音 - 抖音',cards,...more});
 test('manifest grants access to current tab only on user action',()=>{
  const mf=JSON.parse(fs.readFileSync('browser-extension/manifest.json','utf8'));
- assert.deepEqual(mf.permissions,['activeTab','scripting','storage']);
+ assert.deepEqual(mf.permissions,['activeTab','scripting','storage','tabCapture','offscreen','downloads']);
  assert.ok(!mf.host_permissions&&!mf.content_scripts&&mf.background.service_worker==='background.js');
 });
 test('rejects deceptive domains, unrelated pages and unverified identity',()=>{
