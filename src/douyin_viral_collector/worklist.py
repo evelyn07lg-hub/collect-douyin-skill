@@ -55,6 +55,18 @@ def row_item(row):
     }
 
 
+def row_meets_threshold(row, config):
+    threshold = config['threshold']
+    if 'minimum_likes' in config:
+        work = json.loads(row['payload'])
+        if work.get('likes_exact') is False:
+            from .likes_display import shown_meets
+            result = shown_meets(work.get('likes_display'), threshold+1)
+            if result is not None:
+                return result
+    return row['likes'] > threshold
+
+
 def resolve_rows(service, values):
     rows = service.store.rows('SELECT * FROM works')
     selected = []
@@ -85,11 +97,13 @@ def view(service):
     browsed = service.config.get('public_profiles', [])
     account_scope = ({'douyin-public:' + p['sec_uid'] for p in browsed if p.get('sec_uid')}
                      if service.config.get('mode') == 'browser' and browsed else None)
-    for row in service.store.rows('SELECT * FROM works WHERE likes>? ORDER BY likes DESC, account_id, id',
-                                  (service.config['threshold'],)):
+    for row in service.store.rows('SELECT * FROM works ORDER BY likes DESC, account_id, id'):
+        if not row_meets_threshold(row, service.config):
+            continue
         if (account_scope is not None and row['account_id'] not in account_scope) or row['status'] == 'baseline_ignored':
             continue
         item = row_item(row)
+        item['threshold_basis'] = 'exact' if item['likes_exact'] else 'page_display' if 'minimum_likes' in service.config else 'conservative_range'
         published = _day(item['published_at'])
         if (start or end) and published is None:
             pending.append(dict(item, reason='publication_date_pending'))

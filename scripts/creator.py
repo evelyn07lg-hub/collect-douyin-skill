@@ -21,7 +21,12 @@ def qualified_posts(posts, minimum, strict, start=None, end=None):
             except ValueError:unknown_dates.append(post['url']);continue
             if (start and published < start) or (end and published > end):continue
         likes=post['likes']
-        if likes is None:unresolved.append(post['url']);continue
+        if likes is None:
+            from douyin_viral_collector.likes_display import shown_meets
+            meets = shown_meets(post.get('likes_display'), minimum) if not strict and post.get('identity','').startswith('douyin:') else None
+            if meets is None:unresolved.append(post['url'])
+            elif meets:included.append(post)
+            continue
         if (likes > minimum if strict else likes >= minimum):included.append(post)
     return included,unresolved,unknown_dates
 
@@ -85,7 +90,8 @@ def main(argv=None):
             return {'profile':scan['profile'],'observed_at':scan['observed_at'],'coverage':scan['coverage'],
                     'eligible_count':len(posts),'unresolved_likes':unresolved_likes,
                     'unknown_dates':unknown_dates,'asr_started':False,
-                    'works':[{'url':p['url'],'title':p.get('title'),'likes':p['likes'],
+                    'works':[{'url':p['url'],'title':p.get('title'),'likes':p['likes'], 'likes_display':p.get('likes_display'),
+                              'threshold_basis':'exact' if p['likes'] is not None else 'page_display',
                               'published_at':p.get('published_at'), 'status':'ready' if review_body(p) else 'pending_body',
                               'next_step':'可按作品链接选择导出。' if review_body(p) else '补这条的原片或核对正文，再重新导入记录。'}
                               for p in posts]}
@@ -103,7 +109,7 @@ def main(argv=None):
         for run in heading.runs:run.font.name=font;run.font.size=Pt(heading_size)
         count=0;pending=[]
         for post in posts:
-            likes=post['likes']
+            likes=post['likes'] if post['likes'] is not None else (post.get('likes_display') or '未显示') + '（页面显示）'
             body=review_body(post)
             if not body:pending.append(post['url']);continue
             lines=[f"{post.get('published_at','日期待核验')}，点赞{likes} 评论{post.get('comments','未显示')} 收藏{post.get('favorites','未显示')} 分享{post.get('shares','未显示')}",str(post.get('media_type','作品')),str(post.get('title','')).strip(),f"来源：{post['url']}",body.strip()]

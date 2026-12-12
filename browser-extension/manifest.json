@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Collect · 对标浮窗",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "查看抖音主页已加载作品的互动样本，收藏账号或交给 Collect。",
   "permissions": [
     "activeTab",

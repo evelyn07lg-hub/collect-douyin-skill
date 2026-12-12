@@ -172,7 +172,7 @@ class Service:
             report['monitor_status_warning'] = '本轮数据已保留，但监控状态未能保存。'
 
     def process(self, retry=False, work_ids=None, selected=False, fetch_media=False):
-        from .worklist import resolve_rows, selected_rows, row_item
+        from .worklist import resolve_rows, selected_rows, row_item, row_meets_threshold
         targeted = selected or work_ids is not None
         targets = selected_rows(self) if selected else resolve_rows(self, work_ids or []) if targeted else []
         statuses = {'discovered', 'waiting_media', 'waiting_subtitles', 'waiting_review'}
@@ -184,13 +184,13 @@ class Service:
                 raise ValueError('--fetch-media 必须配合 --selected 或 --work-id。')
             from .selected_media import fetch_selected
             media_result = fetch_selected(self, [row for row in targets if row['status'] in statuses
-                                                  and row['likes'] > self.config['threshold']])
+                                                  and row_meets_threshold(row, self.config)])
             targets = resolve_rows(self, [row_item(row)['work_ref'] for row in targets])
         # Under the project lock, processing state is always left over from an interruption.
         if targeted:
             statuses.add('processing')
             rows = [row for row in targets if row['status'] in statuses
-                    and row['likes'] > self.config['threshold']]
+                    and row_meets_threshold(row, self.config)]
         else:
             self.store.execute("UPDATE works SET status='discovered' WHERE status='processing'")
             markers = ','.join('?' for _ in statuses)

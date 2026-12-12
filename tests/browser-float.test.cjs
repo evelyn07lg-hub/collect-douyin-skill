@@ -55,14 +55,19 @@ test('only saved candidates go to Collect; unsupported evidence is not asserted'
  assert.equal(data.candidates[0].profile,'/user/C');
 });
 
-test('work filter keeps an exact 30000, leaves abbreviated counts unresolved, and hands off only selection',()=>{
- const o=obs([sample(1,'29,999'),sample(2,'30,000'),sample(3,'3万'),sample(4,'41000')]);
+test('filter includes displayed equality without changing precise stats or selected handoff',()=>{
+ const o=obs([sample(1,'29,999'),sample(2,'30,000'),sample(3,'3万'),sample(4,'41000'),sample(5,'3.0万'),sample(6,'2.9万'),sample(7,'9.0万'),sample(8,''),sample(9,'1000+')],10);
  const got=P.filterWorks(o.posts,30000,M);
- assert.deepEqual(got.confirmed.map(x=>x.likes),[41000,30000]);
- assert.equal(got.pending[0].likes,'3万'); assert.equal(got.below.length,1);
- const payload=JSON.parse(P.workHandoff(o,[o.posts[1].url,o.posts[2].url],30000,M).split('\n\n')[1]);
- assert.equal(payload.visible_sample_size,4);assert.equal(payload.coverage,'partial');
- assert.deepEqual(payload.posts.map(x=>x.threshold_status),['confirmed','pending']);
+ assert.deepEqual(got.confirmed.map(x=>x.likes),['9.0万',41000,30000,'3万','3.0万']);
+ assert.deepEqual(got.below.map(x=>x.likes),[29999,'2.9万']);
+ assert.deepEqual(got.pending.map(x=>x.likes),[null,'1000+']);
+ assert.equal(M.stats(o.posts,'likes').n,3);
+ const payload=JSON.parse(P.workHandoff(o,[o.posts[1].url,o.posts[4].url],30000,M).split('\n\n')[1]);
+ assert.equal(payload.visible_sample_size,9); assert.equal(payload.coverage,'partial');
+ assert.equal(payload.threshold_mode,'page_display_inclusive');
+ assert.deepEqual(payload.posts.map(x=>[x.likes,x.threshold_status,x.threshold_basis]),[
+   [30000,'confirmed','exact'],['3.0万','confirmed','page_display']
+ ]);
 });
 test('exact title evidence is distinct from associated link or profile only',()=>{
  const d={posts:[{title:'老板怎么用AI',url:'/video/1'}]};

@@ -55,7 +55,7 @@ def parse_card(link):
         'transcript': None, 'needs_detail_verification': True}
 
 
-def validate_detail(card, detail, allow_homepage_coauthored=False, threshold=None):
+def validate_detail(card, detail, allow_homepage_coauthored=False, threshold=None, use_page_display=False):
     """Reject wrong author/work, ambiguous counts, changed layouts and truncated copy."""
     expected = 'https://www.douyin.com/user/' + card['account_id'].removeprefix(PUBLIC_PREFIX)
     if detail.get('url', '').split('?')[0].rstrip('/') != card['url']:
@@ -69,7 +69,9 @@ def validate_detail(card, detail, allow_homepage_coauthored=False, threshold=Non
     count = exact_count(detail.get('likes_display', ''))
     interval=count_interval(detail.get('likes_display',''));is_exact=count is not None
     if count is None:
-        if threshold is None or interval is None or not (interval[0]>threshold or (interval[1] is not None and interval[1]<=threshold)):
+        from .likes_display import shown_meets
+        by_display = shown_meets(detail.get('likes_display'), threshold+1) if use_page_display and threshold is not None else None
+        if threshold is None or interval is None or (by_display is None and not (interval[0]>threshold or (interval[1] is not None and interval[1]<=threshold))):
             raise ValueError('likes_require_review: 点赞缩写范围与门槛重叠，需要精确核验')
         count=interval[0]
     text = detail.get('description', '')
@@ -279,7 +281,7 @@ class BrowserCollector:
             'expand_remaining': any(remaining.nth(i).is_visible() for i in range(remaining.count()))}
         evidence['description_empty_confirmed']=bool(card['type']=='video' and not description.strip() and str(work_id)==card['id'] and scope.locator('h1').count()==1)
         save_json(self.root/'browser-detail-attempts'/(card['id']+'.json'),evidence)
-        work = validate_detail(card,evidence,allow_homepage_coauthored=self.config.get('collection',{}).get('include_homepage_coauthored',True),threshold=self.config['threshold'])
+        work = validate_detail(card,evidence,allow_homepage_coauthored=self.config.get('collection',{}).get('include_homepage_coauthored',True),threshold=self.config['threshold'], use_page_display='minimum_likes' in self.config)
         if work['type']=='image' and self.config.get('collection',{}).get('image_mode')=='published_copy':
             work.update(content_mode='published_copy',image_copy_requested=True,video_type='图文文案')
         if work['id'] in {str(v) for v in self.config.get('caption_only_work_ids', [])}:
@@ -363,9 +365,17 @@ class BrowserCollector:
                 card = json.loads(row['payload'])
                 interval = count_interval(card.get('likes_display'))
                 threshold = self.config['threshold']
-                # Above-threshold candidates first, unresolved next, verified low display last.
-                band = 1 if interval is None else (0 if interval[0] > threshold else
-                        2 if interval[1] is not None and interval[1] <= threshold else 1)
+                # Prefer candidates whose ranges clear the threshold, then display-only matches.
+                from .likes_display import shown_meets
+                by_display = shown_meets(card.get('likes_display'), threshold+1) if 'minimum_likes' in self.config else None
+                if interval is not None and interval[0] > threshold:
+                    band = 0
+                elif by_display is True:
+                    band = 1
+                elif by_display is False or (interval is not None and interval[1] is not None and interval[1] <= threshold):
+                    band = 3
+                else:
+                    band = 2
                 return band, bool(card.get('is_pinned')), card.get('listing_order', 1000000), row['id']
             bucket.sort(key=priority)
         chosen = []

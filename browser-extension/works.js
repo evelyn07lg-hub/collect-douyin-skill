@@ -36,7 +36,7 @@
     const {confirmed,pending,below}=P.filterWorks(o.posts,n,M);
     const available=new Set([...confirmed,...pending].map(x=>x.url));
     selected=new Set([...selected].filter(x=>available.has(x)));
-    status.textContent='已读 '+o.posts.length+' 条本页作品（不代表完整历史）。精确低于门槛 '+below.length+' 条。';
+    status.textContent='已读 '+o.posts.length+' 条本页作品（不代表完整历史）。按显示低于门槛 '+below.length+' 条。';
     function group(name,rows){
       make('p',name+' · '+rows.length,list);
       if(!rows.length)return;
@@ -46,11 +46,11 @@
         c.setAttribute('aria-label','选中 '+(p.title||p.url));
         c.addEventListener('change',()=>{if(c.checked)selected.add(p.url);else selected.delete(p.url);count();});
         link(p.url,p.title||'打开原作',li);
-        make('span',p.likes===null?'未知':String(p.likes),li);
+        make('span',p.likes===null?'未知':String(p.likes)+(p.threshold_basis==='page_display'?'（页面显示）':''),li);
       }
     }
     function count(){copy.disabled=!selected.size;copy.textContent='复制选中作品给 Collect'+(selected.size?'（'+selected.size+'）':'');}
-    group('已确认达标',confirmed);group('点赞数待核实',pending);count();
+    group('按页面显示达标',confirmed);group('点赞数待核实',pending);count();
   }
   input.addEventListener('input',draw);
   host.collectRefreshWorks=()=>{handle.hidden=!M.profileUrl(location.href);draw();};
