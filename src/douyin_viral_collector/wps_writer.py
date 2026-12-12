@@ -1,4 +1,4 @@
-from .browser_choice import browser_options
+from .browser_choice import launch_browser
 """Append through normal WPS UI, verify original text/format and pause uncertain writes."""
 import json
 import hashlib
@@ -162,7 +162,7 @@ class WPSBrowserWriter:
         results=[]
         if not rows:return {'remote':'no_new_ready_items','results':[]}
         with sync_playwright() as p:
-            ctx=p.chromium.launch_persistent_context(browser_options(self.service.config,self.root)[0],channel=browser_options(self.service.config,self.root)[1],headless=False,locale='zh-CN',accept_downloads=True)
+            ctx=launch_browser(p,self.service.config,self.root,accept_downloads=True)
             try:
                 page=ctx.new_page();self.open(page)
                 for row in rows:

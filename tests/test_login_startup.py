@@ -11,3 +11,5 @@ class LoginStartupTests(unittest.TestCase):
      launch=factory.return_value.__enter__.return_value.chromium.launch_persistent_context;launch.side_effect=RuntimeError('launcher reached')
      with self.assertRaisesRegex(RuntimeError,'launcher reached'):verify_profiles(path)
      self.assertEqual(launch.call_args.kwargs['channel'],channel)
+     self.assertIs(launch.call_args.kwargs['chromium_sandbox'],True)
+     self.assertNotIn('args',launch.call_args.kwargs)

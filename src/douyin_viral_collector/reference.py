@@ -1,4 +1,4 @@
-from .browser_choice import browser_options
+from .browser_choice import launch_browser
 """Refresh an explicitly configured WPS reference through the normal logged-in UI."""
 import json
 from pathlib import Path
@@ -21,7 +21,7 @@ def refresh_reference(service):
     try:
         service.config['wps']['minimum_loaded_pages']=1
         with sync_playwright() as p:
-            context = p.chromium.launch_persistent_context(browser_options(service.config,service.root)[0],channel=browser_options(service.config,service.root)[1],headless=False,locale='zh-CN',accept_downloads=True)
+            context = launch_browser(p,service.config,service.root,accept_downloads=True)
             try:
                 page=context.new_page();writer.open(page)
                 pending = path.with_name(path.stem+'.pending.docx')

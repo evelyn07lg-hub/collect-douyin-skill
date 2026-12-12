@@ -64,7 +64,7 @@ class OneRequestTests(TestCase):
             def detail(page,card):
                 exposed.append(card['id'])
                 raise One.BrowserBlocked('browser_action_required: verification_required')
-            def scan(*args):
+            def scan(*args,**kwargs):
                 for wid,likes in [(V1,'3.0万'),(V2,'3.1万'),('7619945412647980324','2.9万')]:
                     payload=json.dumps({'id':wid,'url':'https://www.douyin.com/video/'+wid,'likes_display':likes})
                     svc.store.execute("INSERT INTO browser_candidates(account_id,id,payload,observed_at) VALUES(?,?,?,?)",
@@ -80,3 +80,52 @@ class OneRequestTests(TestCase):
                 self.assertEqual([w['status'] for w in result['works']],['access_blocked','access_blocked'])
             finally:
                 svc.store.db.close()
+
+    def test_direct_link_wins_over_name_and_search_url_is_rejected(self):
+        base={'public_profiles':[{'name':'蜗牛学长','sec_uid':'anotherID','name_verified':True}]}
+        text='蜗牛学长3万赞以上 https://douyin.com/user/'+ID+'?from=share'
+        self.assertEqual(One.request_target(text,None,None,base),(ID,30000,None))
+        with self.assertRaisesRegex(ValueError,'主页链接'):
+            One.request_target(text,'https://www.douyin.com/search/703620023?type=user',None,base)
+
+    def test_loading_timeout_keeps_login_diagnosis(self):
+        from playwright.sync_api import TimeoutError
+        from unittest.mock import Mock
+        page=Mock()
+        page.locator.return_value.first.wait_for.side_effect=TimeoutError('slow')
+        collector=Mock()
+        with self.assertRaisesRegex(One.BrowserBlocked,'profile_not_loaded'):
+            One.verify_home(collector,page,ID,None)
+        collector.open.assert_called_once_with(page,PROFILE)
+        collector.guard.side_effect=One.BrowserBlocked('browser_action_required: login_required')
+        with self.assertRaisesRegex(One.BrowserBlocked,'login_required'):
+            One.verify_home(collector,page,ID,None)
+
+    def test_listing_wait_reuses_current_home_page(self):
+        from playwright.sync_api import TimeoutError
+        from unittest.mock import Mock
+        from douyin_viral_collector.browser import BrowserCollector
+        collector=Mock()
+        page=Mock(url=PROFILE)
+        page.wait_for_function.side_effect=TimeoutError('skeleton only')
+        with self.assertRaisesRegex(One.BrowserBlocked,'listing_unreadable'):
+            BrowserCollector.scan_profile(collector,page,{'sec_uid':ID},True,1,already_open=True)
+        collector.open.assert_not_called()
+        collector.guard.assert_called_once_with(page)
+
+    def test_empty_result_distinguishes_not_loaded_from_no_matches(self):
+        with TemporaryDirectory() as folder:
+            p=Path(folder)
+            for case,complete,blocked,pending,expected in [
+                ('loading',False,'listing_unreadable',0,'unverified'),
+                ('partial',False,None,0,'unverified'),
+                ('pending',True,None,1,'unverified'),
+                ('zero',True,None,0,'verified_no_matches'),
+            ]:
+                with self.subTest(case=case), patch.object(One,'read_sources',return_value={
+                    'works':[],'profile':None,'coverage':{'historical_complete':complete},
+                    'blocked':blocked,'pending_likes':pending
+                }):
+                    result=One.execute(p,p/(case+'.docx'),profile=PROFILE,minimum=30000)
+                    self.assertEqual(result['matching_status'],expected)
+                    self.assertIsNone(result['output'])

@@ -3,7 +3,8 @@ import json
 
 
 def fetch_selected(service, rows):
-    from .browser import BrowserBlocked, BrowserCollector, browser_options
+    from .browser import BrowserBlocked, BrowserCollector
+    from .browser_choice import launch_browser
     from .media import media_paths
 
     if (service.config['mode'] != 'browser'
@@ -26,11 +27,9 @@ def fetch_selected(service, rows):
                 'next_step': '浏览器依赖缺失，或直接绑定本地原片。'}
     collector = BrowserCollector(service)
     opened, errors = 0, []
-    directory, channel = browser_options(service.config, service.root)
     with sync_playwright() as p:
         try:
-            context = p.chromium.launch_persistent_context(directory, channel=channel,
-                                                          headless=False, locale='zh-CN')
+            context = launch_browser(p,service.config,service.root)
         except Exception:
             return {'status': 'unavailable', 'opened': 0,
                     'next_step': '检查浏览器是否可用，关闭正在占用该会话的窗口，或绑定本地原片。'}

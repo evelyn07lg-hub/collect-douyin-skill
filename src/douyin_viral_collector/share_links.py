@@ -27,13 +27,12 @@ def resolve_profiles(inputs, root, config=None):
     if all(results):
         return list(dict.fromkeys(results))
     import sys
-    from .browser_choice import browser_options
+    from .browser_choice import launch_browser
     from playwright.sync_api import sync_playwright
     from .storage import lock
     with lock(Path(root) / 'collect.lock'):
         with sync_playwright() as p:
-            context = p.chromium.launch_persistent_context(browser_options(config or {},root)[0],
-                channel=browser_options(config or {},root)[1], headless=False, locale='zh-CN')
+            context = launch_browser(p,config or {},root)
             try:
                 page = context.new_page()
                 for i, url in enumerate(urls):

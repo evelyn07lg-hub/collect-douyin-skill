@@ -1,6 +1,6 @@
 """Public, logged-in DOM collector. No private endpoints, signing or CAPTCHA bypass."""
 import json
-from .browser_choice import browser_options
+from .browser_choice import launch_browser
 from .progress import progress
 import re
 import time
@@ -177,12 +177,16 @@ class BrowserCollector:
         # Prevent automatic playback or advancing to a different work.
         page.locator('video').evaluate_all('(ns)=>ns.forEach(n=>n.pause())')
 
-    def scan_profile(self, page, profile, historical, max_scrolls):
+    def scan_profile(self, page, profile, historical, max_scrolls, *, already_open=False):
         url = 'https://www.douyin.com/user/' + profile['sec_uid']
-        self.open(page, url)
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+        if not already_open:
+            self.open(page, url)
+        elif page.url.split('?')[0].rstrip('/') != url:
+            raise BrowserBlocked('browser_action_required: unexpected redirect')
         try:
             page.wait_for_function('document.querySelectorAll("a .author-card-user-video-like").length>0', timeout=20000)
-        except Exception:
+        except PlaywrightTimeout:
             self.guard(page)  # The page may show a block after initial navigation.
             raise BrowserBlocked('browser_action_required: listing_unreadable') from None
         self.guard(page)
@@ -219,7 +223,7 @@ class BrowserCollector:
                 seen.add(card['id']); self.remember(card, profile, profile_card_verified=True)
             stale = stale + 1 if not fresh else 0
             known_rounds = known_rounds + 1 if not unknown else 0
-            if total is not None and len(seen) >= total:
+            if total is not None and seen and len(seen) >= total:
                 reason = 'displayed_count_reached'; break
             if not historical and step >= 2 and known_rounds >= 2:
                 reason = 'known_window_reached'; break
@@ -444,8 +448,7 @@ class BrowserCollector:
         scans, checked, blocked = [], 0, None
         with sync_playwright() as p:
             try:
-                context = p.chromium.launch_persistent_context(browser_options(self.service.config,self.root)[0],
-                    channel=browser_options(self.service.config,self.root)[1], headless=False, locale='zh-CN')
+                context = launch_browser(p,self.service.config,self.root)
             except Exception:
                 raise RuntimeError('browser_unavailable: close the probe browser before retrying; check Edge installation') from None
             try:

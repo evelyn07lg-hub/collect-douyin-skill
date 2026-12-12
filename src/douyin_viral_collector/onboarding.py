@@ -1,6 +1,6 @@
 """Beginner configuration without a pre-existing cloud document."""
 import json,re,shutil,sys
-from .browser_choice import browser_options
+from .browser_choice import launch_browser
 from datetime import datetime
 from pathlib import Path
 
@@ -42,7 +42,7 @@ def verify_profiles(config='config.json',interactive=False):
  try:
   with lock(s.root/'collect.lock'):
    with sync_playwright() as p:
-    context=p.chromium.launch_persistent_context(browser_options(s.config,s.root)[0],channel=browser_options(s.config,s.root)[1],headless=False,locale='zh-CN')
+    context=launch_browser(p,s.config,s.root)
     try:
      page=context.new_page();collector=BrowserCollector(s)
      if interactive:

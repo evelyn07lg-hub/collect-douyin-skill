@@ -7,7 +7,8 @@ import re
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from .browser import BrowserBlocked, BrowserCollector, PUBLIC_PREFIX, browser_options
+from .browser import BrowserBlocked, BrowserCollector, PUBLIC_PREFIX
+from .browser_choice import launch_browser
 from .likes_display import displayed_value, shown_meets
 from .media import media_paths, model_is_ready
 from .playback_transcript import export_word, stage, work_id
@@ -22,7 +23,7 @@ def profile_id(value):
     try:
         u=urlsplit(value)
         m=PROFILE.fullmatch(u.path)
-        return m[1] if m and u.scheme=='https' and u.netloc=='www.douyin.com' and m[1]!='self' else None
+        return m[1] if m and u.scheme=='https' and u.netloc in ('www.douyin.com','douyin.com') and m[1]!='self' else None
     except ValueError:
         return None
 
@@ -43,14 +44,14 @@ def request_target(request, profile, minimum, base):
         if not selected:
             raise ValueError('请使用已核对的抖音网页版主页链接。')
     else:
-        urls={i for u in re.findall(r'https://www\.douyin\.com/user/[A-Za-z0-9_-]+',request or '') if (i:=profile_id(u))}
+        urls={i for u in re.findall(r'https://(?:www\.)?douyin\.com/user/[A-Za-z0-9_-]+',request or '') if (i:=profile_id(u))}
         if len(urls)>1:
             raise ValueError('一次只处理一个主页。')
         if urls: selected=urls.pop()
         else:
             names={p['sec_uid'] for p in profiles if p.get('name_verified') and p.get('name') and p['name'] in (request or '')}
             if len(names)!=1:
-                raise ValueError('未唯一确认博主。第一次请给准确的主页链接，重名时不会猜。')
+                raise ValueError('未唯一确认博主。请粘贴准确的抖音主页链接；不自动打开账号搜索页。')
             selected=names.pop()
     prior=next((p for p in profiles if p.get('sec_uid')==selected and p.get('name_verified')),None)
     return selected, minimum, (prior or {}).get('name')
@@ -66,10 +67,9 @@ def picked(cards,minimum):
 @contextmanager
 def open_local_browser(config, browser_root):
     from playwright.sync_api import sync_playwright
-    directory,channel=browser_options(config,browser_root)
     with sync_playwright() as p:
-        try: context=p.chromium.launch_persistent_context(directory,channel=channel,headless=False,locale='zh-CN')
-        except Exception as exc: raise BrowserBlocked('browser_unavailable: 请检查本机浏览器或已有窗口。') from exc
+        try: context=launch_browser(p,config,browser_root)
+        except Exception as exc: raise BrowserBlocked('browser_unavailable: 无法以安全模式启动浏览器。请检查 Chrome/Edge 和 Collect 浏览器窗口，不要关闭沙盒。') from exc
         try: yield context
         finally: context.close()
 
@@ -77,7 +77,13 @@ def verify_home(collector,page,uid,known_name):
     url='https://www.douyin.com/user/'+uid
     collector.open(page,url)
     heading=page.locator('h1').first
-    heading.wait_for(state='visible',timeout=13000)
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    try:
+        heading.wait_for(state='visible',timeout=13000)
+    except PlaywrightTimeout:
+        collector.guard(page)  # Prefer an explicit login or platform error over a generic timeout.
+        raise BrowserBlocked('browser_action_required: profile_not_loaded') from None
+    collector.guard(page)
     name=heading.inner_text().strip()
     if not name or page.title()!=name+'的抖音 - 抖音':
         raise BrowserBlocked('profile_unverified: 未将页面核对为指定博主。')
@@ -99,7 +105,7 @@ def read_sources(service, browser_root, uid, minimum, known_name, authorized, mo
                 profile=verify_home(collector,page,uid,known_name)
                 result['profile']=profile
                 service.config['public_profiles']=[profile]
-                result['coverage']=collector.scan_profile(page,profile,True,max_scrolls)
+                result['coverage']=collector.scan_profile(page,profile,True,max_scrolls,already_open=True)
             finally:
                 page.close()
             cards=[json.loads(r['payload']) for r in service.store.rows(
@@ -216,6 +222,12 @@ def execute(workspace,output,request=None,profile=None,minimum=None,authorize_me
     result.update(minimum_likes=minimum,completed_drafts=drafts,output=None,
                   all_matches_transcribed=bool(items and coverage.get('historical_complete') and not result['blocked']
                                               and not result['pending_likes'] and drafts==len(items)))
+    result['matching_status']=(
+        'partial' if items and not coverage.get('historical_complete') else
+        'verified_matches' if items else
+        'unverified' if (result['blocked'] or not coverage.get('historical_complete') or result['pending_likes']) else
+        'verified_no_matches'
+    )
     evidence=job/'result.json'
     if items:
         export_word(items,output);result['output']=str(output)

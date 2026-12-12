@@ -1,4 +1,4 @@
-from .browser_choice import browser_options
+from .browser_choice import launch_browser
 """Read-only WPS login/permission inspection. Never types into a document."""
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -48,8 +48,7 @@ def login_and_inspect(service):
     from .browser import save_json
     url, title = configured_wps_target(service.config)
     with sync_playwright() as p:
-        context=p.chromium.launch_persistent_context(browser_options(service.config,service.root)[0],
-            channel=browser_options(service.config,service.root)[1],headless=False,locale='zh-CN')
+        context=launch_browser(p,service.config,service.root)
         try:
             page=context.new_page()
             try:
