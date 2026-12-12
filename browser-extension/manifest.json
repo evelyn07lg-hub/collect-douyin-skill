@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Collect · 对标浮窗",
+  "version": "1.2.0",
+  "description": "查看抖音主页已加载作品的互动样本，收藏账号或交给 Collect。",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Collect · 对标浮窗"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
