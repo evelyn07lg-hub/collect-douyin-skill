@@ -22,50 +22,167 @@ def reusable_recording(work,root):
   return dict(data,path=str(expected),reused_verified_recording=True)
  except (OSError,ValueError,KeyError,TypeError):return None
 
-def record_visible_audio(page,work,root):
+
+class PlayerAudioError(ValueError):
+ def __init__(self, code):
+  self.code=code
+  super().__init__(code)
+
+PLAYER_READY=r"""({expected})=>{
+ if(location.pathname.replace(/\/$/,'')!==expected) return {code:'work_changed'};
+ const videos=[...document.querySelectorAll('video')].filter(v=>{
+  const b=v.getBoundingClientRect(),css=getComputedStyle(v);
+  return css.visibility==='visible'&&b.width>=150&&b.height>=150&&
+    Math.max(0,Math.min(innerWidth,b.right)-Math.max(0,b.left))*
+    Math.max(0,Math.min(innerHeight,b.bottom)-Math.max(0,b.top))>=b.width*b.height*.5;
+ });
+ const scoped=videos.filter(v=>v.closest('[data-e2e="video-detail"]'));
+ const candidates=scoped.length?scoped:videos;
+ if(candidates.length!==1)return false;
+ const v=candidates[0];
+ if(v.mediaKeys)return {code:'protected_media'};
+ if(v.error)return {code:'player_load_error'};
+ if(v.readyState<1||!Number.isFinite(v.duration)||!v.videoWidth||!v.videoHeight)return false;
+ return {code:'ready',index:[...document.querySelectorAll('video')].indexOf(v),duration:v.duration,src:v.currentSrc};
+}"""
+
+def wait_for_player(page, work, timeout=22000):
+ from playwright.sync_api import TimeoutError as PlaywrightTimeout
+ expected='/video/'+str(work['id'])
+ if not work.get('detail_verified') or urlsplit(page.url).path.rstrip('/')!=expected:
+  raise PlayerAudioError('work_changed')
+ try:
+  handle=page.wait_for_function(PLAYER_READY,arg={'expected':expected},timeout=timeout,polling=250)
+ except PlaywrightTimeout:
+  raise PlayerAudioError('player_not_ready') from None
+ try: info=handle.json_value()
+ finally: handle.dispose()
+ if info['code']!='ready':raise PlayerAudioError(info['code'])
+ return page.locator('video').nth(info['index']),info
+
+CAPTURE_AUDIO=r"""async(v,info)=>{
+ const fail=code=>({code});
+ const {expected,src,duration}=info;
+ const same=()=>location.pathname.replace(/\/$/,'')===expected&&v.isConnected&&v.currentSrc===src;
+ if(!same())return fail('work_changed');
+ if(v.mediaKeys)return fail('protected_media');
+ if(typeof v.captureStream!=='function'||typeof MediaRecorder==='undefined')return fail('audio_capture_unavailable');
+ const initialLoop=v.loop, initialRate=v.playbackRate;
+ let protectedMedia=false,stream,recorder;
+ const encrypted=()=>{protectedMedia=true};
+ const fault=()=>protectedMedia||v.mediaKeys?'protected_media':!same()?'work_changed':v.error?'player_load_error':null;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ v.addEventListener('encrypted',encrypted);
+ const rewind=async()=>{
+  v.pause();
+  if(v.currentTime>.035||v.ended){v.currentTime=0}
+  const until=performance.now()+7000;
+  while((v.seeking||v.currentTime>.035)&&!fault()&&performance.now()<until)await wait(100);
+  return !v.seeking&&v.currentTime<=.035;
+ };
+ const startPlayback=async()=>{
+  const until=performance.now()+9000;
+  let answer;
+  try{v.play().then(()=>{answer='playing'},()=>{answer='playback_needs_action'})}
+  catch(e){return 'playback_needs_action'}
+  while(!answer&&!fault()&&performance.now()<until)await wait(100);
+  return fault()||answer||'playback_not_started';
+ };
+ try{
+  if(!await rewind())return fail(fault()||'seek_incomplete');
+  v.playbackRate=1;v.loop=false;
+  stream=v.captureStream();
+  if(!stream.getAudioTracks().length){
+   // Some ordinary players expose their audio track only after playback starts.
+   const started=await startPlayback();
+   if(started!=='playing')return fail(started);
+   const until=performance.now()+4000;
+   while(!stream.getAudioTracks().length&&!fault()&&performance.now()<until)await wait(100);
+   v.pause();
+   if(fault())return fail(fault());
+   if(!stream.getAudioTracks().length)return fail('no_audio_track');
+   if(!await rewind())return fail(fault()||'seek_incomplete');
+  }
+  if(fault())return fail(fault());
+  const tracks=stream.getAudioTracks();
+  if(tracks.length!==1||tracks[0].readyState!=='live')return fail('no_audio_track');
+  const audio=new MediaStream(tracks), chunks=[];
+  const mimeType='audio/webm;codecs=opus';
+  if(!MediaRecorder.isTypeSupported(mimeType))return fail('audio_capture_unavailable');
+  recorder=new MediaRecorder(audio,{mimeType});
+  return await new Promise(resolve=>{
+   const started=performance.now(), startUrl=location.href;
+   let failure=null, finished=false, last=0, lastMove=started, unmuted=false, stopping=false;
+   const cleanup=()=>{clearInterval(timer);v.removeEventListener('ended',ended,true);};
+   const stop=code=>{
+    if(stopping)return;
+    stopping=true;failure=code;
+    if(recorder.state!=='inactive')recorder.stop();
+    else{cleanup();resolve(fail(code||'recording_failed'))}
+   };
+   const ended=()=>{finished=v.currentTime>=duration-.15;last=Math.max(last,v.currentTime);stop(fault()||(!finished?'recording_incomplete':null))};
+   const timer=setInterval(()=>{
+    const issue=fault(),now=performance.now(),pos=v.currentTime;
+    if(issue){stop(issue);return}
+    if(pos>last+.02){last=pos;lastMove=now}
+    if(!tracks[0].muted&&pos>.1)unmuted=true;
+    if(v.ended){ended();return}
+    if(now-lastMove>18000){stop('playback_stalled');return}
+    if(now-started>(duration*2+30)*1000)stop('recording_incomplete');
+   },150);
+   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   recorder.onerror=()=>stop('recording_failed');
+   recorder.onstop=async()=>{
+    cleanup();
+    try{
+     if(failure||!finished||!unmuted||!chunks.length){resolve(fail(failure||'recording_incomplete'));return}
+     const blob=new Blob(chunks,{type:'audio/webm'}), bytes=new Uint8Array(await blob.arrayBuffer()), pieces=[];
+     for(let i=0;i<bytes.length;i+=32768)pieces.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+     resolve({code:'complete',complete:true,duration,elapsed:(performance.now()-started)/1000,url:startUrl,observed_through:last,base64:btoa(pieces.join(''))});
+    }catch(e){resolve(fail('recording_failed'))}
+   };
+   v.addEventListener('ended',ended,{once:true,capture:true});
+   try{recorder.start(500);}
+   catch(e){stop('recording_failed');return}
+   startPlayback().then(code=>{if(code!=='playing')stop(code)});
+  });
+ }catch(e){return fail(fault()||'audio_capture_unavailable')}
+ finally{
+  v.removeEventListener('encrypted',encrypted);
+  if(same()){v.pause();v.loop=initialLoop;v.playbackRate=initialRate;}
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+ }
+}"""
+
+def record_visible_audio(page,work,root,player=None):
  import av
  cached=reusable_recording(work,root)
  if cached:return cached
- expected='/video/'+str(work['id']);assert work.get('detail_verified') and urlsplit(page.url).path.rstrip('/')==expected
- videos=page.locator('video:visible');candidates=[]
- for i in range(videos.count()):
-  v=videos.nth(i);b=v.bounding_box()
-  if b and b['width']>=150 and b['height']>=200:candidates.append(v)
- if len(candidates)!=1:raise ValueError('Active video is ambiguous')
- v=candidates[0];duration=v.evaluate('(v)=>v.duration');
+ v,info=player or wait_for_player(page,work)
+ duration=info['duration']
+ if not 1<duration<=600:raise PlayerAudioError('duration_out_of_budget')
  from .progress import progress
- progress(f'正在读取音轨：视频约{round(duration)}秒；完整缓存可复用')
- assert duration and 1<duration<=600,'Recording duration out of budget'
- result=v.evaluate('''async(v,expected)=>{
-  if(location.pathname.replace(/\\/$/,'')!==expected)throw new Error('Work changed');
-  if(v.mediaKeys)throw new Error('Protected media is not recorded');
-  if(typeof v.captureStream!=='function')throw new Error('Player does not allow ordinary audio capture');
-  v.pause();v.playbackRate=1;
-  if(v.currentTime>.03)await new Promise((resolve,reject)=>{let timer=setTimeout(()=>reject(new Error('Player rewind incomplete')),8000);v.addEventListener('seeked',()=>{clearTimeout(timer);resolve()},{once:true});v.currentTime=0;});
-  let stream=v.captureStream(),tracks=stream.getAudioTracks();
-  if(tracks.length!==1)throw new Error('Player audio unavailable or capture restricted');
-  let audio=new MediaStream(tracks),chunks=[],recorder=new MediaRecorder(audio,{mimeType:'audio/webm;codecs=opus'}),duration=v.duration,started=performance.now();
-  return await new Promise((resolve,reject)=>{
-   let complete=false,failed=null,hadAudible=false,lastTime=v.currentTime,startUrl=location.href;
-   let monitor=setInterval(()=>{let same=location.pathname.replace(/\\/$/,'')===expected;if(same){lastTime=Math.max(lastTime,v.currentTime);if(!tracks[0].muted&&v.currentTime>.15)hadAudible=true;}if(!same){complete=lastTime>=duration-1;if(!complete)failed='Work changed before audio completed';if(recorder.state!=='inactive')recorder.stop();}},200);
-   let timer=setTimeout(()=>{failed='Recording incomplete: time budget exceeded';if(recorder.state!=='inactive')recorder.stop()},(duration*2+60)*1000);
-   let ended=()=>{complete=v.currentTime>=duration-1&&location.pathname.replace(/\\/$/,'')===expected;recorder.stop()};
-   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-   recorder.onerror=e=>{failed='Player recording failed';if(recorder.state!=='inactive')recorder.stop()};
-   recorder.onstop=async()=>{clearTimeout(timer);clearInterval(monitor);v.removeEventListener('ended',ended,true);complete=complete||(lastTime>=duration-1&&(performance.now()-started)/1000>=duration*.97);if(failed||!complete||!hadAudible)return reject(new Error(failed||'Player ended before complete recording'));let blob=new Blob(chunks,{type:'audio/webm'}),bytes=new Uint8Array(await blob.arrayBuffer()),pieces=[];for(let i=0;i<bytes.length;i+=32768)pieces.push(String.fromCharCode(...bytes.subarray(i,i+32768)));resolve({complete:true,duration,elapsed:(performance.now()-started)/1000,url:startUrl,final_url:location.href,observed_through:lastTime,base64:btoa(pieces.join(''))});};
-   v.addEventListener('encrypted',()=>{failed='Protected media is not recorded';if(recorder.state!=='inactive')recorder.stop()},{once:true});
-   v.addEventListener('ended',ended,{once:true,capture:true});recorder.start(1000);v.play().catch(()=>{failed='Normal playback needs user action';recorder.stop()});
-  });
- }''',expected)
- data=base64.b64decode(result.pop('base64'));folder=Path(root)/'player-recordings';folder.mkdir(exist_ok=True);path=folder/(hashlib.sha256((work['account_id']+str(work['id'])).encode()).hexdigest()+'.webm');pending=path.with_suffix('.partial.webm');pending.write_bytes(data)
- with av.open(str(pending)) as c:
-  frames=list(c.decode(audio=0));assert frames,'No captured audio frames'
-  first=min(f.time or 0 for f in frames);last=max((f.time or 0)+f.samples/f.sample_rate for f in frames);actual=last-first
-  assert abs(actual-duration)<=max(2,duration*.01),'Recorded audio duration mismatch'
- assert result['elapsed']>=duration*.97,'Recording did not cover real-time playback'
- from douyin_viral_collector.media import ffmpeg_executable
- import subprocess
- assert not path.exists(),'Verified recording already exists'
- subprocess.run([ffmpeg_executable(),'-nostdin','-v','error','-n','-i',str(pending),'-map','0:a:0','-c:a','copy',str(path)],check=True,capture_output=True)
- result.update(source='verified_visible_player_audio_recording',account_id=work['account_id'],work_id=work['id'],path=str(path),decoded_seconds=actual,remuxed_without_reencoding=True)
- path.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');return result
+ progress(f'正在读取完整音轨：约 {round(duration)} 秒，不刷新页面')
+ result=v.evaluate(CAPTURE_AUDIO,dict(info,expected='/video/'+str(work['id'])))
+ if result['code']!='complete':raise PlayerAudioError(result['code'])
+ data=base64.b64decode(result.pop('base64'),validate=True)
+ folder=Path(root)/'player-recordings';folder.mkdir(exist_ok=True)
+ path=folder/(hashlib.sha256((work['account_id']+str(work['id'])).encode()).hexdigest()+'.webm')
+ pending=path.with_suffix('.partial.webm')
+ try:
+  pending.write_bytes(data)
+  with av.open(str(pending)) as c:
+   frames=list(c.decode(audio=0))
+   if not frames:raise PlayerAudioError('no_audio_frames')
+   first=min(f.time or 0 for f in frames);last=max((f.time or 0)+f.samples/f.sample_rate for f in frames);actual=last-first
+   if abs(actual-duration)>max(1.25,duration*.015) or result['elapsed']<duration*.97:
+    raise PlayerAudioError('recording_duration_mismatch')
+   if not any((abs(f.to_ndarray())>1e-5).any() for f in frames):raise PlayerAudioError('silent_audio')
+  from .media import ffmpeg_executable
+  import subprocess
+  if path.exists():raise PlayerAudioError('recording_file_exists')
+  subprocess.run([ffmpeg_executable(),'-nostdin','-v','error','-n','-i',str(pending),'-map','0:a:0','-c:a','copy',str(path)],check=True,capture_output=True)
+  result.update(source='verified_visible_player_audio_recording',account_id=work['account_id'],work_id=work['id'],path=str(path),decoded_seconds=actual,remuxed_without_reencoding=True)
+  path.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
+  return result
+ finally:pending.unlink(missing_ok=True)

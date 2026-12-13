@@ -88,13 +88,13 @@ def export_word(items, output):
     doc=Document();style=doc.styles['Normal'];style.font.name='Times New Roman';style.font.size=Pt(12)
     style.element.get_or_add_rPr().rFonts.set(qn('w:eastAsia'),'宋体')
     count=sum(bool(x.get('body')) for x in items)
-    doc.add_heading('抖音原声转录与校对稿',0)
+    doc.add_heading('抖音原声转录与校对稿' if count else '抖音作品处理清单（无逐字稿）',0)
     doc.add_paragraph(f'转录有正文 {count}/{len(items)} 条。自动稿未逐句由人核对；无音频或录音不完整的条目不补写。')
     for index,item in enumerate(items,1):
         doc.add_heading(f'{index}. {item["title"]}',1)
         doc.add_paragraph(item['url'])
         if item.get('likes_display') is not None:doc.add_paragraph(f'点赞（页面显示）：{item["likes_display"]}')
-        doc.add_paragraph(item.get('basis',item['status']))
+        doc.add_paragraph(item.get('basis') or item.get('status') or '本条处理状态未记录，请核对原声或正文。')
         for chunk in item.get('body','').splitlines():
             if chunk.strip():doc.add_paragraph(chunk.strip())
         if item.get('review'):

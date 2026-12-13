@@ -17,3 +17,5 @@ python scripts/collect.py --workspace "Collect项目" transcript-auto --request 
 已知准确的 `/user/…` 主页直接传 `--profile`，或贴在请求中。数字抖音号不是主页 URL，不要自行拼成搜索页或主页。浏览器由 Collect 正常启动，保留 Chromium 沙盒；如果系统阻止安全启动，停下说明，不要关沙盒重试。无需清除已有登录资料。
 
 `profile_not_loaded` = 主页信息尚未加载；`listing_unreadable` = 未读到作品区；`login_required`、`verification_required`、`rate_limited` 分别说明对应情况。以上都不等于没有达标作品。只在 `matching_status=verified_no_matches` 时汇报本轮已核验范围内没有达标；`unverified` 或 `partial` 时明确未核验或只核验部分范围。
+
+页面显示标题、作者和点赞，不等于播放器或音轨已就绪。逐字稿入口在同一已核验作品页等待播放器，不循环刷新；仅复用能绑定到当前播放器的完整浏览器响应，其他情况只通过正常播放读取已授权音轨。不为字幕重新打开页面或阻塞原声；有完整本地视频时可以另做字幕校对。未就绪、播放受限、没有音轨和缓冲停滞分开报告。不连续重跑出错命令。

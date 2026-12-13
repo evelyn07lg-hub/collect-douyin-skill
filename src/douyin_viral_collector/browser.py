@@ -325,30 +325,58 @@ class BrowserCollector:
             from .subtitles import subtitle_video,browser_caption_evidence
             complete_audio=prior_media and all((Path(p) if Path(p).is_absolute() else self.service.path.parent / p).is_file() for p in prior_media)
             complete_video=(subtitle_video(work,self.root) is not None or browser_caption_evidence(work,self.root) is not None) if captions_enabled else True
+            batch=self.config.get('transcript_batch',False)
+            player=None
             if not (complete_audio and complete_video):
-                durations = page.locator('video').evaluate_all('(ns)=>ns.map(n=>n.duration).filter(n=>Number.isFinite(n)&&n>1)')
-                if captions_enabled:
-                    source=save_visible_media(page.context,work,sources,durations,self.root,
-                        allow_network=not self.config.get('media_sources',{}).get('browser_buffer_only',False))
-                else:source=save_visible_audio(page.context,work,sources,durations,self.root)
+                if batch:
+                    from .player_audio import PlayerAudioError,wait_for_player
+                    try:
+                        progress('等待当前视频播放器加载，不刷新页面')
+                        player=wait_for_player(page,work)
+                        self.guard(page)
+                    except PlayerAudioError as issue:
+                        self.guard(page)
+                        work['capture_issue']=issue.code
+                    if player:
+                        # Only reuse a complete response bound to the verified player.
+                        # Blob/MSE or unmatched URLs use ordinary player recording instead.
+                        info=player[1]
+                        bound={url:record for url,record in sources.items() if url==info['src']}
+                        try:
+                            source=save_visible_media(page.context,work,bound,[info['duration']],self.root,allow_network=False)
+                        except ImportError:
+                            source={'status':'waiting_media','reason':'audio_decoder_missing'}
+                    else:
+                        source={'status':'waiting_media','reason':work.get('capture_issue','player_not_ready')}
+                else:
+                    durations = page.locator('video').evaluate_all('(ns)=>ns.map(n=>n.duration).filter(n=>Number.isFinite(n)&&n>1)')
+                    if captions_enabled:
+                        source=save_visible_media(page.context,work,sources,durations,self.root,
+                            allow_network=not self.config.get('media_sources',{}).get('browser_buffer_only',False))
+                    else:source=save_visible_audio(page.context,work,sources,durations,self.root)
                 work['media_source_status'] = source
                 if source.get('status') == 'saved' and source.get('path'):work['media'] = [source['path']]
                 if source.get('subtitle_path'):work['subtitle_media']=[source['subtitle_path']]
             if self.config.get('media_sources',{}).get('browser_capture_when_needed',True):
                 from .media import media_paths
+                from .player_audio import PlayerAudioError,record_visible_audio
                 try:
-                    if not media_paths(work,self.root):
-                        from .player_audio import record_visible_audio
-                        progress('正在读取当前视频的完整音轨，请等待播放完成')
-                        captured=record_visible_audio(page,work,self.root)
+                    if not media_paths(work,self.root) and (not batch or player):
+                        captured=record_visible_audio(page,work,self.root,player=player)
                         work['media']=[captured['path']];work['media_mapping_source']=captured['source']
-                        self.open(page,card['url'])
-                    if captions_enabled and subtitle_video(work,self.root) is None and browser_caption_evidence(work,self.root) is None:
+                    # Batch audio does not depend on a second playthrough for picture OCR.
+                    # A verified complete local video can still supply subtitles later.
+                    if (not batch and captions_enabled and subtitle_video(work,self.root) is None
+                            and browser_caption_evidence(work,self.root) is None):
                         from .player_captions import capture_player_subtitles
                         captured=capture_player_subtitles(page,work,self.root,self.config['proofreading']['video_subtitles'],lambda v:progress(f"正在核对字幕：{v.get('frames',0)}/{v.get('total',0)} 帧"))
                         if captured.get('capture_complete'):work['subtitle_capture']=captured['path']
-                except Exception as capture_error:
-                    work['capture_issue']=str(capture_error)[:200]
+                except (PlayerAudioError,ImportError) as issue:
+                    work['capture_issue']=getattr(issue,'code','audio_decoder_missing')
+                except Exception:
+                    work['capture_issue']='audio_capture_error'
+                if not media_paths(work,self.root):
+                    self.guard(page)
 
         page.remove_listener('response', listener)
         page.remove_listener('requestfinished',finished)

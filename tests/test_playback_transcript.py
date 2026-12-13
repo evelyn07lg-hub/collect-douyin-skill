@@ -43,3 +43,13 @@ class PlaybackTest(TestCase):
         self.assertIsNone(official_text.parse_response({'ok':False,'data':{'high_quality_text':'wrong'}},A))
         self.assertIsNone(official_text.parse_response({'ok':True,'data':{'data':{'item_id':B,'high_quality_text':'mismatch'}}},A))
         self.assertEqual(official_text.parse_response({'ok':True,'data':{'err_no':0,'data':{'item_id':A,'high_quality_text':'文本'}}},A),'文本')
+
+    def test_word_export_survives_missing_status_and_labels_zero_bodies(self):
+        with TemporaryDirectory() as base:
+            output=Path(base)/'status-only.docx'
+            url='https://www.douyin.com/video/'+A
+            pt.export_word([{'title':'有说明的作品','url':url,'likes_display':'3.1万','basis':'未取得原声'},
+                            {'title':'处理中断的作品','url':url}],output)
+            text=' '.join(p.text for p in Document(output).paragraphs)
+            for token in ('无逐字稿','0/2','3.1万','未取得原声','处理状态未记录'):
+                self.assertIn(token,text)

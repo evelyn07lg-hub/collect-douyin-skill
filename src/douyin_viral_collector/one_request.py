@@ -93,7 +93,24 @@ def verify_home(collector,page,uid,known_name):
 
 def work_row(card):
     return {'id':card['id'],'url':card['url'],'title':card.get('description') or '未核实标题',
-            'likes_display':card.get('likes_display')}
+            'likes_display':card.get('likes_display'),'status':'processing_incomplete',
+            'basis':'本条处理未完成，没有可交付的逐字稿。'}
+
+AUDIO_DIAGNOSTICS = {
+    'player_not_ready':'视频播放器没在等待时间内加载完成；没有刷新重试。',
+    'player_load_error':'抖音播放器无法加载这条视频。',
+    'work_changed':'播放器切到了其他作品，已停止读取。',
+    'protected_media':'平台限制取音，未录制。',
+    'audio_capture_unavailable':'浏览器播放器没有提供可读取的音轨。',
+    'playback_needs_action':'浏览器要求手动启动播放，本轮未录制。',
+    'playback_not_started':'视频未能开始播放。',
+    'playback_stalled':'视频播放中断，未保存不完整原声。',
+    'no_audio_track':'视频已打开，但播放器没有提供音轨。',
+    'audio_decoder_missing':'缺少本地音频解码组件，尚未读取原声。',
+    'silent_audio':'读取到的音轨是静音，未作为逐字稿来源。',
+    'recording_duration_mismatch':'音频长度与视频不符，未作为逐字稿来源。',
+    'duration_out_of_budget':'视频长度超出本次自动读取范围。',
+}
 
 def read_sources(service, browser_root, uid, minimum, known_name, authorized, model_ready, max_scrolls, max_works, official_cli=None):
     collector=BrowserCollector(service)
@@ -146,7 +163,9 @@ def read_sources(service, browser_root, uid, minimum, known_name, authorized, mo
                     if len(paths)==1:
                         row.update(status='source_ready',basis='已取得可用原声。',_path=paths[0],_actual=actual)
                     else:
-                        row.update(status='source_unavailable',basis='没有得到可核验的完整原声。')
+                        code=actual.get('capture_issue') or actual.get('media_source_status',{}).get('reason')
+                        row.update(status='source_unavailable',reason=code,basis=AUDIO_DIAGNOSTICS.get(
+                            code,'没有得到可核验的完整原声。'))
                 except BrowserBlocked as exc:
                     result['blocked']=str(exc)[:180];row.update(status='access_blocked',basis='平台访问中断，已停止本轮。')
                 except Exception as exc:
@@ -229,11 +248,13 @@ def execute(workspace,output,request=None,profile=None,minimum=None,authorize_me
         'verified_no_matches'
     )
     evidence=job/'result.json'
-    if items:
-        export_word(items,output);result['output']=str(output)
-    evidence.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
+    try:
+        if items:
+            export_word(items,output);result['output']=str(output)
+    finally:
+        evidence.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
     return {**{k:v for k,v in result.items() if k!='works'},
-            'works':[{k:w.get(k) for k in ('title','url','likes_display','status')} for w in items],
+            'works':[{k:w.get(k) for k in ('title','url','likes_display','status','reason','basis')} for w in items],
             'evidence':str(evidence),'human_reviewed':False}
 
 def main(workspace,args):
