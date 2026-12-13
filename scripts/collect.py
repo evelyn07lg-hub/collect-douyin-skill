@@ -89,7 +89,7 @@ def setup(workspace,args):
 
 
 def main(argv=None):
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--workspace',default=str(Path.home()/'.collect-douyin'));p.add_argument('command',help='overview, capabilities, bootstrap, setup, configure, login, discover, transcript-auto, work-list, select, process, organize, status, videos, export-word, or another collection command');p.add_argument('arguments',nargs=argparse.REMAINDER);a=p.parse_args(argv)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--workspace',default=str(Path.home()/'.collect-douyin'));p.add_argument('command',help='overview, capabilities, bootstrap, setup, configure, login, resolve-creator, discover, transcript-auto, work-list, select, process, organize, status, videos, export-word, or another collection command');p.add_argument('arguments',nargs=argparse.REMAINDER);a=p.parse_args(argv)
     workspace=Path(a.workspace).expanduser().resolve()
     if a.command=='overview':
         message=(ROOT/'references/overview.md').read_text(encoding='utf-8-sig')
@@ -104,9 +104,12 @@ def main(argv=None):
             label={'manual':'手动','automatic_verified':'自动已核验','configured_unverified':'配置待核验'}[health['mode']]
             detail=f"- **账号监控：** {label}；上次成功：{health['last_success_at'] or '尚无成功记录'}；下次：{health['next_run_at'] or '未核验'}。{health['next_step']}"
             message='\n'.join(detail if line.startswith('- **账号监控：**') else line for line in message.split('\n'))
-        return {'message':message,'monitor_health':health,'required':['profile'],'defaults':{'minimum_likes':500,'comparison':'>=','date_range':'all_history_with_coverage_report','existing_document':None,'format':'template_defaults','reference':None,'output_dir':'exports','schedule_enabled':False}}
+        return {'message':message,'monitor_health':health,'required':['creator_or_profile'],'defaults':{'minimum_likes':500,'comparison':'>=','date_range':'all_history_with_coverage_report','existing_document':None,'format':'template_defaults','reference':None,'output_dir':'exports','schedule_enabled':False}}
     if a.command=='capabilities':return capabilities()
     if a.command=='bootstrap':return bootstrap(a.arguments)
+    if a.command=='resolve-creator':
+        from douyin_viral_collector.creator_search import main as resolve_creator
+        return resolve_creator(workspace,a.arguments)
     if a.command=='transcript-auto':
         from douyin_viral_collector.one_request import main as batch
         return batch(workspace,a.arguments)

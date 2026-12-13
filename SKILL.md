@@ -56,14 +56,14 @@ description: 监控抖音、小红书及其他平台的指定博主，按点赞�
 ## 首次准备
 
 1. 读取 [运行参考](references/runtime.md)。执行 `python ROOT/scripts/collect.py capabilities`，检查环境；默认用户工作目录是 `~/.collect-douyin`，多个独立项目用不同 `--workspace`。这与技能源码、模型目录分开。
-2. 先运行 `python ROOT/scripts/collect.py bootstrap --dry-run`，复用兼容环境。需要本地识别时执行 `bootstrap --models`；已有浏览器可选 `--browser chrome` 或 `--browser edge`，默认下载并使用 Chromium。后续命令使用 bootstrap 返回的 `python` 可执行文件。准备过程真实耗时，不承诺立即完成。
-3. 从对话提取主页/分享文字、点赞条件、日期范围、输出位置和格式；用户已说明的不要重复问。仅缺少关键条件时询问。未指定门槛时默认不少于500赞；“超过”表示严格大于。不要给所有用户写死日期或博主。
-4. 使用 `python ROOT/scripts/collect.py --workspace WORK setup --profile URL --min-likes N --browser chromium`，多个账号重复 `--profile`；严格超过加 `--strict`。复制的完整分享文本作为一个参数传入，不经 shell 拼接。作品链接能解析到主作者，涉及共创时请用用户指定的主页确定归属。
+2. 只有用户选了功能才准备依赖。查博主或筛作品只检查浏览器组 `bootstrap --features browser --browser edge`（已有 Chrome 时用 `chrome`），先加 `--dry-run` 看缺什么。导出 Word 才准备 `core`；需要本地识别时再准备 `core browser media --models`，不要因此默认安装全部组或下载一个已有的浏览器。后续命令使用 bootstrap 返回的 `python`。
+3. 从对话提取博主昵称或主页/分享文字、点赞条件、日期范围、输出位置和格式；用户已说明的不要重复问。仅缺少关键条件时询问。未指定门槛时默认不少于500赞；“超过”表示严格大于。不要给所有用户写死日期或博主。
+4. 有主页直接用。只有昵称时，用 `python ROOT/scripts/collect.py --workspace WORK resolve-creator --name 昵称 --browser edge`（浏览器沿用已选择的，不额外下载）。仅 `resolved` 才继续。多个同名/名字相近就列出可见昵称、抖音号及链接让用户选，不先做采集。搜索未核实不刷新、不说用户不存在；必要时才请贴链接。筛选入口核实后使用 `python ROOT/scripts/collect.py --workspace WORK setup --profile URL --min-likes N --browser chromium`，多个账号重复 `--profile`；严格超过加 `--strict`。复制的完整分享文本作为一个参数传入，不经 shell 拼接。作品链接能解析到主作者，涉及共创时请用用户指定的主页确定归属。
 5. 有参考稿、旧文档或格式偏好时读 [配置与导出](references/configuration.md)，通过 `configure --settings FILE` 保存。已有配置先读取并保留，不能擅自关闭用户设置。共享功能默认关闭；用户未要求时不配置云端。
 
 ## 一句话出逐字稿
 
-用户明确要「某个博主多少赞以上的作品，直接出逐字稿／整理成 Word」时，读 [一句话生成逐字稿](references/one-request.md)，使用 `collect.py transcript-auto` 批量处理，无须逐条勾选或点击录音；只查询作品不要进入该流程。已确认账号、门槛、授权不要重复问。对话里已有该账号准确主页时，直接用 `--profile`，不要再用昵称或数字抖音号去搜索；只有本项目无唯一已核实主页、对话也无准确链接时，才请用户贴一次主页。用 Collect 自带启动器，保持浏览器沙盒开启。主页或作品仍在加载、遇验证或覆盖不足时，报告实际状态，不得说没有达标作品。流程只读已获许可的媒体；不要求用户为每条作品做重复操作，也不把缺失原声写成全文。不为这个命令配置监控、WPS 或 GitHub 更新。
+用户明确要「某个博主多少赞以上的作品，直接出逐字稿／整理成 Word」时，读 [一句话生成逐字稿](references/one-request.md)，使用 `collect.py transcript-auto` 批量处理，无须逐条勾选或点击录音；只查询作品不要进入该流程。已确认账号、门槛、授权不要重复问。对话里已有该账号准确主页时，直接用 `--profile`，不要再用昵称或数字抖音号去搜索；没有明确主页而只有昵称时，传 `--creator` 自动搜索。只在同名或证据不足时让用户选；只有核实不了时才请求主页链接。用 Collect 自带启动器，保持浏览器沙盒开启。主页或作品仍在加载、遇验证或覆盖不足时，报告实际状态，不得说没有达标作品。流程只读已获许可的媒体；不要求用户为每条作品做重复操作，也不把缺失原声写成全文。不为这个命令配置监控、WPS 或 GitHub 更新。
 
 ## 采集、校对与交付
 

@@ -27,7 +27,7 @@ def profile_id(value):
     except ValueError:
         return None
 
-def request_target(request, profile, minimum, base):
+def request_target(request, profile, minimum, base, creator=None):
     if minimum is None:
         terms=THRESHOLD.findall(request or '')
         if len(terms)!=1:
@@ -48,10 +48,14 @@ def request_target(request, profile, minimum, base):
         if len(urls)>1:
             raise ValueError('一次只处理一个主页。')
         if urls: selected=urls.pop()
+        elif creator:
+            from .creator_search import create_query
+            name,_=create_query(creator)
+            return None,minimum,name
         else:
             names={p['sec_uid'] for p in profiles if p.get('name_verified') and p.get('name') and p['name'] in (request or '')}
             if len(names)!=1:
-                raise ValueError('未唯一确认博主。请粘贴准确的抖音主页链接；不自动打开账号搜索页。')
+                raise ValueError('未唯一确认博主。请用 --creator 传入准确昵称，或用 --profile 传入主页。')
             selected=names.pop()
     prior=next((p for p in profiles if p.get('sec_uid')==selected and p.get('name_verified')),None)
     return selected, minimum, (prior or {}).get('name')
@@ -119,7 +123,17 @@ def read_sources(service, browser_root, uid, minimum, known_name, authorized, mo
         with lock(browser_root/'collect.lock'), open_local_browser(service.config,browser_root) as context:
             page=context.new_page()
             try:
-                profile=verify_home(collector,page,uid,known_name)
+                if uid is None:
+                    from .creator_search import resolve_verified
+                    resolution=resolve_verified(collector,page,known_name)
+                    result['creator_resolution']=resolution
+                    if resolution['status']!='resolved':
+                        result['blocked']=resolution.get('blocked') or resolution['status']
+                        return result
+                    profile=resolution['profile']
+                    uid=profile['sec_uid']
+                else:
+                    profile=verify_home(collector,page,uid,known_name)
                 result['profile']=profile
                 service.config['public_profiles']=[profile]
                 result['coverage']=collector.scan_profile(page,profile,True,max_scrolls,already_open=True)
@@ -179,13 +193,14 @@ def read_sources(service, browser_root, uid, minimum, known_name, authorized, mo
     return result
 
 def execute(workspace,output,request=None,profile=None,minimum=None,authorize_media=False,model=None,
-            max_scrolls=12,max_works=20,official_cli=None,own_profile=False):
+            max_scrolls=12,max_works=20,official_cli=None,own_profile=False,creator=None,browser=None):
     if output.exists() or output.suffix.lower()!='.docx':
         raise ValueError('请给一个未使用的 .docx 输出位置。')
     if not 1<=max_works<=50 or not 0<=max_scrolls<=30:
         raise ValueError('单次最多打开 50 个作品和 30 轮主页滚动。')
     source=workspace/'config.json'
     base=json.loads((source if source.is_file() else ROOT/'config.example.json').read_text(encoding='utf-8-sig'))
+    if browser:base['browser']=browser
     if bool(official_cli)!=bool(own_profile):
         raise ValueError('官方 CLI 仅处理本人已授权的主页，须显式指定。')
     root=(workspace/base.get('data_dir','data')).resolve()
@@ -196,7 +211,9 @@ def execute(workspace,output,request=None,profile=None,minimum=None,authorize_me
             base['public_profiles']=[*base.get('public_profiles',[]),*(p for p in hints if p.get('name_verified'))]
         except (ValueError,TypeError,AttributeError):
             pass
-    uid, minimum, name=request_target(request,profile,minimum,base)
+    uid, minimum, name=request_target(request,profile,minimum,base,creator=creator)
+    if official_cli and uid is None:
+        raise ValueError('读取本人官方文本时请明确传入已授权主页，不按昵称猜测。')
     root.mkdir(parents=True,exist_ok=True)
     job=root/'transcript-batches'/uuid4().hex;job.mkdir(parents=True)
     runtime=base.copy()
@@ -233,7 +250,7 @@ def execute(workspace,output,request=None,profile=None,minimum=None,authorize_me
     finally: service.store.db.close()
     if result['profile']:
         updated={p['sec_uid']:p for p in base.get('public_profiles',[]) if p.get('name_verified')}
-        updated[uid]=result['profile']
+        updated[result['profile']['sec_uid']]=result['profile']
         temp=aliases.with_name('.'+uuid4().hex+'.tmp')
         temp.write_text(json.dumps(list(updated.values())[-30:],ensure_ascii=False),encoding='utf8');temp.replace(aliases)
     items=result['works']; drafts=sum(bool(x.get('body')) for x in items)
@@ -259,7 +276,7 @@ def execute(workspace,output,request=None,profile=None,minimum=None,authorize_me
 
 def main(workspace,args):
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--request');p.add_argument('--profile');p.add_argument('--min-likes',type=int,dest='minimum')
+    p.add_argument('--request');p.add_argument('--profile');p.add_argument('--creator',help='只有昵称时搜索抖音用户');p.add_argument('--browser',choices=['edge','chrome','chromium']);p.add_argument('--min-likes',type=int,dest='minimum')
     p.add_argument('--authorize-media',action='store_true',help='用户确认有权转录这批素材时才开启')
     p.add_argument('--official-cli',type=Path);p.add_argument('--own-profile',action='store_true')
     p.add_argument('--model',type=Path);p.add_argument('--output',type=Path,required=True)

@@ -2,7 +2,7 @@
 
 用户明确说「蜗牛学长 3 万赞及以上的作品，直接出逐字稿」，直接走本页，不先让用户勾选、不需要逐条打开插件录音。用户只说筛作品或只给主页时仍走原菜单，不自动录制或转写。
 
-首次需要浏览器可登录、语言模型已安装，并确认处理的是有权录制或转录的作品。登录、验证需用户完成；不借用别人的认证、不绕过播放限制。以后复用同一个 Collect 工作区及浏览器会话。曾用准确主页核对成功的账号可按昵称识别；首次、重名或昵称变更时只问一次准确主页。无法从本项目打开浏览器时，用户提供的获授权原片可走 [本地原声工作流](playback-transcript.md)。
+首次需要浏览器可登录、语言模型已安装，并确认处理的是有权录制或转录的作品。登录、验证需用户完成；不借用别人的认证、不绕过播放限制。以后复用同一个 Collect 工作区及浏览器会话。曾用准确主页核对成功的账号可按昵称识别；只有昵称也能先自动搜索；重名请选候选，核实不了才请贴主页。无法从本项目打开浏览器时，用户提供的获授权原片可走 [本地原声工作流](playback-transcript.md)。
 
 ```text
 python scripts/collect.py --workspace "Collect项目" transcript-auto --request "蜗牛学长 3万赞以上 直接出逐字稿" --profile "实际核验过的抖音主页URL" --authorize-media --output "蜗牛学长逐字稿.docx"
@@ -19,3 +19,5 @@ python scripts/collect.py --workspace "Collect项目" transcript-auto --request 
 `profile_not_loaded` = 主页信息尚未加载；`listing_unreadable` = 未读到作品区；`login_required`、`verification_required`、`rate_limited` 分别说明对应情况。以上都不等于没有达标作品。只在 `matching_status=verified_no_matches` 时汇报本轮已核验范围内没有达标；`unverified` 或 `partial` 时明确未核验或只核验部分范围。
 
 页面显示标题、作者和点赞，不等于播放器或音轨已就绪。逐字稿入口在同一已核验作品页等待播放器，不循环刷新；仅复用能绑定到当前播放器的完整浏览器响应，其他情况只通过正常播放读取已授权音轨。不为字幕重新打开页面或阻塞原声；有完整本地视频时可以另做字幕校对。未就绪、播放受限、没有音轨和缓冲停滞分开报告。不连续重跑出错命令。
+
+只有昵称时用 `transcript-auto --creator 昵称 --min-likes 30000 --output 文件.docx`（授权规则不变）。主页优先；未提供主页时才走「用户」搜索，同一页等结果，不刷新。唯一精确候选还需打开主页核对。只筛作品时先用 `resolve-creator --name 昵称`，再用核实的主页走 setup/discover。候选不明、搜索没加载、网页提示权限限制时不采集、不转写。
